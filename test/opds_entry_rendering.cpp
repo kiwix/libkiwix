@@ -786,6 +786,27 @@ TEST(FullEntryOpdsTest, specialCharactersInBookMetadataAreEscaped)
   );
 }
 
+TEST(FullEntryOpdsTest, escapesXmlSpecialCharsInCategory)
+{
+  auto lib = Library::create();
+  Manager manager(lib);
+  const char sampleOpds[] = R"(
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>book-with-special-cat</id>
+    <title>Special Category Book</title>
+    <category>Science &amp; Technology &lt;Special&gt; &quot;Books&quot;</category>
+  </entry>
+</feed>
+)";
+  ASSERT_TRUE(manager.readOpds(sampleOpds, "/local/path/library.opds"));
+  const Book& book = lib->getBookById("book-with-special-cat");
+  ASSERT_EQ(book.getCategory(), "Science & Technology <Special> \"Books\"");
+
+  const auto xml = fullEntryOpds(book, "http://root.location", "", "book-with-special-cat");
+  EXPECT_NE(xml.find("    <category>Science &amp; Technology &lt;Special&gt; &quot;Books&quot;</category>\n"), std::string::npos);
+}
+
 #undef CORE_ENTRY_BODY
 
 } // unnamed namespace
