@@ -17,8 +17,7 @@ R"(  <entry>
     <summary>{SUMMARY}</summary>
     <language>{LANG}</language>
     <name>{NAME}</name>
-    <flavour>{FLAVOUR}</flavour>{TITLEID}{POPULARITY}
-    <category>{CATEGORY}</category>
+    <flavour>{FLAVOUR}</flavour>{TITLEID}{POPULARITY}{CATEGORY}
     <tags>{TAGS}</tags>
     <articleCount>{ARTICLECOUNT}</articleCount>
     <mediaCount>{MEDIACOUNT}</mediaCount>{DIGESTS}{ILLUSTRATIONLINKS}{PREVIEWLINK}
@@ -116,6 +115,15 @@ def popularity_opds(data):
     return f'''
     <kiwix:popularity>{popularity}</kiwix:popularity>'''
 
+def category_opds(data):
+    category = data['CATEGORY']
+    # catalog/v2 entries are frozen and keep the empty <category> element
+    if not category and data['OPDS_VARIANT'] != 'catalog/v2':
+        return ""
+
+    return f'''
+    <category>{category}</category>'''
+
 def digests_opds(data):
     digests = data.get('DIGESTS')
     # catalog/v2 entries are frozen and never expose the digests
@@ -134,6 +142,7 @@ def digests_opds(data):
 def generate_opds_entry_building_block(identifier, data):
     data['TITLEID'] = titleid_opds(data)
     data['POPULARITY'] = popularity_opds(data)
+    data['CATEGORY'] = category_opds(data)
     data['DIGESTS'] = digests_opds(data)
     data['PREVIEWLINK'] = preview_link_opds(data)
     data['ILLUSTRATIONLINKS'] = illustration_links_opds(data)
