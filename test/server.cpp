@@ -103,6 +103,9 @@ const ResourceCollection resources200Compressible{
   { DYNAMIC_CONTENT, "/ROOT%23%3F/catalog/v2/partial_entries" },
 
   { DYNAMIC_CONTENT, "/ROOT%23%3F/catch/external?source=www.example.com" },
+  { DYNAMIC_CONTENT, "/ROOT%23%3F/catch/external?source=https%3A%2F%2Fkiwix.org%2F%3Fq%3Djavascript%3A" },
+  { DYNAMIC_CONTENT, "/ROOT%23%3F/catch/external?source=mailto%3Acontact%40kiwix.org" },
+  { DYNAMIC_CONTENT, "/ROOT%23%3F/catch/external?source=tel%3A0123456789" },
 
   { DYNAMIC_CONTENT, "/ROOT%23%3F/search?content=zimfile&pattern=a" },
 
@@ -530,6 +533,28 @@ TEST_F(ServerTest, 400)
 {
   for (const char* url: urls400 ) {
     EXPECT_EQ(400, zfs1_->GET(url)->status) << "url: " << url;
+  }
+}
+
+const char* urls403[] = {
+  "/ROOT%23%3F/catch/external?source=javascript:alert(1)",
+  "/ROOT%23%3F/catch/external?source=JaVaScRiPt:alert(1)",
+  "/ROOT%23%3F/catch/external?source=%20%20javascript:alert(1)",
+  "/ROOT%23%3F/catch/external?source=%01javascript:alert(1)",
+  "/ROOT%23%3F/catch/external?source=%09javascript:alert(1)",
+  "/ROOT%23%3F/catch/external?source=java%09script:alert(1)",
+  "/ROOT%23%3F/catch/external?source=java%0Ascript:alert(1)",
+  "/ROOT%23%3F/catch/external?source=java%0Dscript:alert(1)",
+  // source is URL-decoded twice, so %256A becomes 'j'
+  "/ROOT%23%3F/catch/external?source=%256Aavascript:alert(1)",
+  "/ROOT%23%3F/catch/external?source=vbscript:msgbox(1)",
+  "/ROOT%23%3F/catch/external?source=data:text/html,hello",
+};
+
+TEST_F(ServerTest, 403)
+{
+  for (const char* url: urls403 ) {
+    EXPECT_EQ(403, zfs1_->GET(url)->status) << "url: " << url;
   }
 }
 
