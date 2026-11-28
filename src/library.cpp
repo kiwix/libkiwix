@@ -52,6 +52,21 @@ std::string normalizeText(const std::string& text)
   return removeAccents(text);
 }
 
+// The popularity assumed (when sorting) for the books with unknown popularity
+constexpr uint32_t DEFAULT_POPULARITY = 50;
+
+uint32_t getPopularityOrDefault(const Book& book)
+{
+  return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
+}
+
+// Slots of the values stored in the book DB documents (used for sorting)
+enum BookDBValueSlot : Xapian::valueno
+{
+  POPULARITY_SLOT,
+  DATE_SLOT
+};
+
 bool booksReferToTheSameArchive(const Book& book1, const Book& book2)
 {
   return book1.isPathValid()
@@ -595,6 +610,10 @@ void Library::updateBookDB(const Book& book)
   const std::string idterm = "Q" + book.getId();
   doc.add_boolean_term(idterm);
 
+  doc.add_value(POPULARITY_SLOT, Xapian::sortable_serialise(getPopularityOrDefault(book)));
+  // Dates are in the YYYY-MM-DD format, so they can be compared as strings
+  doc.add_value(DATE_SLOT, book.getDate());
+
   doc.set_data(book.getId());
 
   m_bookDB->replace_document(idterm, doc);
@@ -799,9 +818,6 @@ struct KEY_TYPE<POPULARITY> {
   typedef uint32_t TYPE;
 };
 
-// The popularity assumed (when sorting) for the books with unknown popularity
-constexpr uint32_t DEFAULT_POPULARITY = 50;
-
 template<supportedListSortBy sort>
 class Comparator {
   private:
@@ -855,7 +871,7 @@ template<>
 unsigned Comparator<POPULARITY>::get_key(const std::string& id)
 {
   const auto& book = lib->getBookById(id);
-  return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
+  return getPopularityOrDefault(book);
 }
 
 void Library::sort(BookIdCollection& bookIds, supportedListSortBy sort, bool ascending) const
