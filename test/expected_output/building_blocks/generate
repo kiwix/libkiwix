@@ -249,7 +249,8 @@ INACCESSIBLEZIM_DATA = dict(
     FILENAME="nosuchzimfile",
     OPENACCESSLINKKINDS=('MAGNET',),
     SIZE="20736925696",
-    ILLUSTRATIONS=[]
+    ILLUSTRATIONS=[],
+    POPULARITY=49
 )
 
 input_data = (
