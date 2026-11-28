@@ -737,44 +737,49 @@ Xapian::Query tagsQuery(const Filter::Tags& acceptTags, const Filter::Tags& reje
   return q;
 }
 
-Xapian::Query buildXapianQuery(const Filter& filter)
+// If onlyQueryIsScored is true, the criteria other than the free text query
+// only select books and don't contribute to their relevance.
+Xapian::Query buildXapianQuery(const Filter& filter, bool onlyQueryIsScored)
 {
+  const auto op = onlyQueryIsScored ? Xapian::Query::OP_FILTER
+                                    : Xapian::Query::OP_AND;
   auto q = buildXapianQueryFromFilterQuery(filter);
   if ( filter.hasName() ) {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, nameQuery(filter.getName()));
+    q = Xapian::Query(op, q, nameQuery(filter.getName()));
   }
   if ( filter.hasFlavour() )  {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, flavourQuery(filter.getFlavour()));
+    q = Xapian::Query(op, q, flavourQuery(filter.getFlavour()));
   }
   if ( filter.hasTitleId() )  {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, titleIdQuery(filter.getTitleId()));
+    q = Xapian::Query(op, q, titleIdQuery(filter.getTitleId()));
   }
   if ( filter.hasCategory() ) {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, categoryQuery(filter.getCategory()));
+    q = Xapian::Query(op, q, categoryQuery(filter.getCategory()));
   }
   if ( filter.hasLang() ) {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, langQuery(filter.getLang()));
+    q = Xapian::Query(op, q, langQuery(filter.getLang()));
   }
   if ( filter.hasPublisher() ) {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, publisherQuery(filter.getPublisher()));
+    q = Xapian::Query(op, q, publisherQuery(filter.getPublisher()));
   }
   if ( filter.hasCreator() ) {
-    q = Xapian::Query(Xapian::Query::OP_AND, q, creatorQuery(filter.getCreator()));
+    q = Xapian::Query(op, q, creatorQuery(filter.getCreator()));
   }
   if ( !filter.getAcceptTags().empty() || !filter.getRejectTags().empty() ) {
     const auto tq = tagsQuery(filter.getAcceptTags(), filter.getRejectTags());
-    q = Xapian::Query(Xapian::Query::OP_AND, q, tq);;
+    q = Xapian::Query(op, q, tq);;
   }
   return q;
 }
 
 } // unnamed namespace
 
-Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
+Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterResultOrder order) const
 {
-  const auto query = buildXapianQuery(filter);
+  const bool sorted = order == FilterResultOrder::RELEVANCE_THEN_POPULARITY;
+  const auto query = buildXapianQuery(filter, sorted);
 
-  if ( willSelectEverything(query) )
+  if ( !sorted && willSelectEverything(query) )
     return getBooksIds();
 
   BookIdCollection bookIds;
@@ -782,6 +787,18 @@ Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   Xapian::Enquire enquire(*m_bookDB);
   enquire.set_query(query);
+  Xapian::MultiValueKeyMaker popularityThenDate;
+  if ( sorted ) {
+    popularityThenDate.add_value(POPULARITY_SLOT, /*reverse=*/true);
+    popularityThenDate.add_value(DATE_SLOT, /*reverse=*/true);
+    if ( filter.hasQuery() && !filter.getQuery().empty() ) {
+      enquire.set_sort_by_relevance_then_key(&popularityThenDate, false);
+    } else {
+      // Without a free text query all books are equally relevant (the
+      // weights Xapian computes for a match-all query are meaningless)
+      enquire.set_sort_by_key(&popularityThenDate, false);
+    }
+  }
   const auto results = enquire.get_mset(0, m_books.size());
   for ( auto it = results.begin(); it != results.end(); ++it  ) {
     bookIds.push_back(it.get_document().get_data());
@@ -792,8 +809,13 @@ Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
 
 Library::BookIdCollection Library::filter(const Filter& filter) const
 {
+  return this->filter(filter, FilterResultOrder::UNSPECIFIED);
+}
+
+Library::BookIdCollection Library::filter(const Filter& filter, FilterResultOrder order) const
+{
   BookIdCollection result;
-  const auto preliminaryResult = filterViaBookDB(filter);
+  const auto preliminaryResult = filterViaBookDB(filter, order);
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   for(auto id : preliminaryResult) {
     if(filter.accept(m_books.at(id))) {
