@@ -48,9 +48,6 @@ set CPPFLAGS with correct `-I` option). Use Mustache version 4.1 or above.
 To test the code:
 * [Google Test](https://github.com/google/googletest) (package `googletest` on Ubuntu)
 
-The following dependency needs to be available at runtime:
-* [Aria2](https://aria2.github.io/) (package `aria2` on Ubuntu)
-
 These dependencies may or may not be packaged by your operating
 system. They may also be packaged but only in an older version. The
 compilation script will tell you if one of them is missing or too old.
