@@ -26,7 +26,7 @@ std::map<std::string, std::string> iso639_3 = {
     {"far", "Fataleka"},
     {"fbs", "српскохрватски"},
     {"fon", "fɔ̀ngbè"},
-    {"fvr", "Fur"},
+    {"fvr", "Foor’íŋ belé’ŋ"},
     {"gcr", "Kriyòl gwiyannen"},
     {"guw", "Gungbe"},
     {"hbs", "srpskohrvatski"},
