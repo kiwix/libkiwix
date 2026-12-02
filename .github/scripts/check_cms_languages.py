@@ -20,6 +20,7 @@ import argparse
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -29,7 +30,8 @@ DEFAULT_SOURCE = (
 )
 
 # Codes which libkiwix deliberately does not resolve to a language name
-# (see fillLanguagesMap() in languageTools.cpp).
+# (see fillLanguagesMap() in languageTools.cpp). They are ignored when they
+# appear in the CMS list.
 EXCLUDED_CODES = {"mul"}
 
 
@@ -40,7 +42,11 @@ def fetch_cms_languages(url):
     languages = data.get("languages")
     if not isinstance(languages, list):
         raise ValueError(f"Unexpected response from {url}: {data!r}")
-    return {code.strip() for code in languages if code and code.strip()}
+    return {
+        code.strip()
+        for code in languages
+        if isinstance(code, str) and code.strip()
+    }
 
 
 def manual_languages(source_path):
@@ -57,10 +63,8 @@ def manual_languages(source_path):
     return set(re.findall(r'^\s*\{\s*"([^"]*)"\s*,', body, re.MULTILINE)) - {""}
 
 
-def icu_languages():
+def icu_languages(icu):
     """Return the ISO639-3 codes libkiwix gets from ICU."""
-    import icu  # PyICU
-
     codes = set()
     for lang in icu.Locale.getISOLanguages():
         iso3 = icu.Locale(lang).getISO3Language()
@@ -75,11 +79,23 @@ def main():
     parser.add_argument("--source", default=str(DEFAULT_SOURCE))
     args = parser.parse_args()
 
-    import icu
+    try:
+        import icu  # PyICU
+    except ImportError:
+        print("error: PyICU is required (pip install PyICU; it needs the ICU "
+              "development files, e.g. libicu-dev, and pkg-config).",
+              file=sys.stderr)
+        return 2
 
-    cms = fetch_cms_languages(args.cms_url)
+    try:
+        cms = fetch_cms_languages(args.cms_url)
+    except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        print(f"error: could not fetch CMS languages from {args.cms_url}: {e}",
+              file=sys.stderr)
+        return 2
+
     manual = manual_languages(args.source)
-    from_icu = icu_languages()
+    from_icu = icu_languages(icu)
     known = (manual | from_icu) - EXCLUDED_CODES
 
     print(f"ICU version: {icu.ICU_VERSION}")
@@ -87,7 +103,7 @@ def main():
     print(f"libkiwix languages: {len(known)} "
           f"({len(manual)} manual, {len(from_icu)} from ICU)")
 
-    unknown = sorted(cms - known)
+    unknown = sorted(cms - known - EXCLUDED_CODES)
     if unknown:
         print(f"\n{len(unknown)} language code(s) used by the CMS are not "
               "recognized by libkiwix:")
