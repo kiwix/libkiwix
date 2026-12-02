@@ -218,6 +218,6 @@ jobs:
 
     - name: Publish coverage
       if: matrix.coverage
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
