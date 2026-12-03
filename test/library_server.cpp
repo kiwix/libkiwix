@@ -602,6 +602,12 @@ TEST_P(LibraryServerTest, catalog_individual_entry_access)
 
   const auto r1 = getFromCatalogEndpoint("entry/non-existent-entry");
   EXPECT_EQ(r1->status, 404);
+
+  const auto r2 = getFromCatalogEndpoint("entry");
+  EXPECT_EQ(r2->status, 404);
+
+  const auto r3 = getFromCatalogEndpoint("entry/");
+  EXPECT_EQ(r3->status, 404);
 }
 
 TEST_P(LibraryServerTest, catalog_partial_entries)
@@ -721,6 +727,12 @@ TEST_P(LibraryServerTest, no_name_mapper_catalog_individual_entry_access)
 
   const auto r1 = getFromCatalogEndpoint("entry/non-existent-entry");
   EXPECT_EQ(r1->status, 404);
+
+  const auto r2 = getFromCatalogEndpoint("entry");
+  EXPECT_EQ(r2->status, 404);
+
+  const auto r3 = getFromCatalogEndpoint("entry/");
+  EXPECT_EQ(r3->status, 404);
 }
 
 TEST_F(LibraryServerTest, noJS) {

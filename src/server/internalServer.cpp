@@ -1410,16 +1410,21 @@ std::unique_ptr<Response> InternalServer::handle_raw(const RequestContext& reque
            + noSuchBookErrorMsg(bookName);
   }
 
-  const std::string archiveUuid(archive->getUuid());
-  const ETag etag = get_matching_if_none_match_etag(request, archiveUuid);
-  if ( etag )
-    return Response::build_304(etag);
-
   // Remove the beggining of the path:
   // /raw/<bookName>/<kind>/foo
   // ^^^^^          ^      ^
   //   5      +     1  +   1   = 7
-  auto itemPath = request.get_url().substr(bookName.size()+kind.size()+7);
+  const size_t prefixLen = bookName.size() + kind.size() + 7;
+  const std::string url = request.get_url();
+  if (url.size() < prefixLen) {
+    return UrlNotFoundResponse(request);
+  }
+  auto itemPath = url.substr(prefixLen);
+
+  const std::string archiveUuid(archive->getUuid());
+  const ETag etag = get_matching_if_none_match_etag(request, archiveUuid);
+  if ( etag )
+    return Response::build_304(etag);
 
   try {
     if (kind == "meta") {

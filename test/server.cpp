@@ -557,6 +557,10 @@ const char* urls404[] = {
 
   "/ROOT%23%3F/raw/non-existent-book/meta/Title",
   "/ROOT%23%3F/raw/zimfile/wrong-kind/Foo",
+  "/ROOT%23%3F/raw/zimfile/meta",
+  "/ROOT%23%3F/raw/zimfile/meta/",
+  "/ROOT%23%3F/raw/zimfile/content",
+  "/ROOT%23%3F/raw/zimfile/content/",
 
   // zimfile has no Favicon nor Illustration_48x48@1 meta item
   "/ROOT%23%3F/raw/zimfile/meta/Favicon",
@@ -1850,6 +1854,10 @@ TEST_F(ServerTest, RawEntry)
   auto p = zfs1_->GET("/ROOT%23%3F/raw/zimfile/meta/Title");
   EXPECT_EQ(200, p->status);
   EXPECT_EQ(p->body, std::string("Ray Charles"));
+
+  const auto etag = p->get_header_value("ETag");
+  p = zfs1_->GET("/ROOT%23%3F/raw/zimfile/meta", {{"If-None-Match", etag}});
+  EXPECT_EQ(404, p->status);
 
   p = zfs1_->GET("/ROOT%23%3F/raw/zimfile/meta/Creator");
   EXPECT_EQ(200, p->status);
