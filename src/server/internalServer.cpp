@@ -234,8 +234,9 @@ Filter get_search_filter(const RequestContext& request, const std::string& prefi
 template<class T>
 std::vector<T> subrange(const std::vector<T>& v, size_t s, size_t n)
 {
-  const size_t e = std::min(v.size(), s+n);
-  return std::vector<T>(v.begin()+std::min(v.size(), s), v.begin()+e);
+  s = std::min(v.size(), s);
+  n = std::min(v.size() - s, n);
+  return std::vector<T>(v.begin() + s, v.begin() + s + n);
 }
 
 std::string renderUrl(const std::string& root, const std::string& urlTemplate)
@@ -1265,7 +1266,7 @@ InternalServer::search_catalog(const RequestContext& request,
     std::vector<std::string> bookIdsToDump = mp_library->filter(filter);
     const auto totalResults = bookIdsToDump.size();
     const long count = request.get_optional_param("count", 10L);
-    const size_t startIndex = request.get_optional_param("start", 0UL);
+    const size_t startIndex = request.get_optional_param<size_t>("start", 0);
     const size_t intendedCount = count >= 0 ? count : bookIdsToDump.size();
     bookIdsToDump = subrange(bookIdsToDump, startIndex, intendedCount);
     opdsDumper.setOpenSearchInfo(totalResults, startIndex, bookIdsToDump.size());
