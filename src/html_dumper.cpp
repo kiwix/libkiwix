@@ -1,8 +1,11 @@
 #include "html_dumper.h"
+
+#include <algorithm>
+#include <cctype>
+
 #include "libkiwix-resources.h"
 #include "tools/otherTools.h"
 #include "tools.h"
-#include "tools/regexTools.h"
 #include "server/i18n_utils.h"
 
 namespace kiwix
@@ -22,9 +25,12 @@ namespace {
 
 std::string humanFriendlyTitle(std::string title)
 {
-  std::string humanFriendlyString = replaceRegex(title, "_", " ");
-  humanFriendlyString[0] = toupper(humanFriendlyString[0]);
-  return humanFriendlyString;
+  std::replace(title.begin(), title.end(), '_', ' ');
+  if (!title.empty()) {
+    const auto first = static_cast<unsigned char>(title[0]);
+    title[0] = static_cast<char>(std::toupper(first));
+  }
+  return title;
 }
 
 kainjow::mustache::object getLangTag(const std::vector<std::string>& bookLanguages) {
