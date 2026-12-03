@@ -337,14 +337,18 @@ std::string kiwix::escapeForJSON(const std::string& s, bool escapeQuote)
 {
   std::ostringstream oss;
   for (char c : s) {
+    const auto uc = static_cast<unsigned char>(c);
     if ( c == '\\' ) {
       oss << "\\\\";
-    } else if ( unsigned(c) < 0x20U ) {
+    } else if ( uc < 0x20U ) {
       switch ( c ) {
       case '\n': oss << "\\n"; break;
       case '\r': oss << "\\r"; break;
       case '\t': oss << "\\t"; break;
-      default:   oss << "\\u" << std::setw(4) << std::setfill('0') << unsigned(c);
+      default:
+        oss << "\\u" << std::hex << std::setw(4) << std::setfill('0')
+            << static_cast<unsigned int>(uc) << std::dec;
+        break;
       }
     } else if ( c == '"' && escapeQuote ) {
       oss << "\\\"";
