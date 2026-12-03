@@ -1,4 +1,6 @@
 
+#include <limits>
+
 #define CPPHTTPLIB_ZLIB_SUPPORT 1
 #include "./httplib.h"
 #include "gtest/gtest.h"
@@ -206,6 +208,19 @@ TEST_P(LibraryServerTest, catalog_entries_filtered_by_range)
       EO(RAY_CHARLES_OPDS_ENTRY)
       "</feed>\n"
     );
+  }
+
+  const std::vector<std::string> queries = {
+    "entries?start=-1&count=1",
+    "entries?start=" + std::to_string(std::numeric_limits<size_t>::max()) + "&count=10"
+  };
+  for (const auto& query : queries) {
+    const auto r = getFromCatalogEndpoint(query);
+    ASSERT_NE(r, nullptr) << "query: " << query;
+    EXPECT_EQ(r->status, 200) << "query: " << query;
+    EXPECT_TRUE(kiwix::contains(r->body, "<totalResults>3</totalResults>"));
+    EXPECT_TRUE(kiwix::contains(r->body, "<itemsPerPage>0</itemsPerPage>"));
+    EXPECT_FALSE(kiwix::contains(r->body, "<entry>"));
   }
 }
 
