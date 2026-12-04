@@ -272,15 +272,14 @@ std::string getLanguageSelfName(const std::string& lang);
 std::string getSlugifiedFileName(const std::string& filename);
 
 /**
- * Set the User-Agent sent with libkiwix's own HTTP requests: book illustrations
- * downloaded with curl, and downloads made through a `Downloader` (aria2c).
+ * Set the User-Agent sent with libkiwix's own HTTP requests (e.g. book
+ * illustrations downloaded with curl).
  *
  * Kiwix software identifies itself as `kiwix/<version> (<software>)`, for
  * example `kiwix/2.4.0 (desktop-linux)` (see kiwix/operations#797). The default
  * is `kiwix/<libkiwix version> (libkiwix)`.
  *
- * Call it once at startup, before creating a `Downloader`: aria2c receives the
- * User-Agent when it is launched.
+ * Call it once at startup, before libkiwix makes any HTTP request.
  *
  * @param userAgent The User-Agent to send. An empty string restores the default.
  */
