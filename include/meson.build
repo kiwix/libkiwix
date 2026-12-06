@@ -4,7 +4,6 @@ headers = [
   'common.h',
   'library.h',
   'manager.h',
-  'downloader.h',
   'search_renderer.h',
   'smartptr.h',
   'server.h',
