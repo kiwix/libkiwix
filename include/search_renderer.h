@@ -20,6 +20,7 @@
 #ifndef KIWIX_SEARCH_RENDERER_H
 #define KIWIX_SEARCH_RENDERER_H
 
+#include <map>
 #include <string>
 #include <memory>
 #include <zim/search.h>
@@ -78,6 +79,17 @@ class SearchRenderer
    * set user language
    */
   void setUserLang(const std::string& lang);
+
+  /**
+   * Set the library book id to use for the search results of each ZIM file.
+   *
+   * The map is keyed by the UUID of the ZIM file. The id of a book in the
+   * library may differ from the UUID of its ZIM file. A search result whose
+   * ZIM file is not in the map is attributed to the book whose id is the
+   * UUID of the ZIM file.
+   */
+  void setBookIdsByZimId(
+      const std::map<std::string, std::string>& bookIdsByZimId);
 
   /**
    * Generate the html page with the resutls of the search.
