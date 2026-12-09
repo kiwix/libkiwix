@@ -50,6 +50,8 @@ if gtest_dep.found() and not meson.is_cross_build()
       'library.xml',
       'library.opds',
       'lib_for_server_search_test.opds',
+      'lib_with_mismatched_book_ids.opds',
+      'lib_with_duplicated_zim.opds',
       'nojs_download_links.opds',
       'customized_resources.txt',
       'helloworld.txt',

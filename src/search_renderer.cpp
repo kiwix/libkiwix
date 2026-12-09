@@ -80,6 +80,7 @@ class SearchRenderer::Impl
   unsigned int estimatedResultCount;
   unsigned int resultStart;
   std::string userlang = "en";
+  std::map<std::string, std::string> bookIdsByZimId;
 
   Impl(zim::SearchResultSet srs, unsigned int start, unsigned int estimatedResultCount) :
     m_srs(srs),
@@ -109,6 +110,12 @@ void SearchRenderer::setPageLength(unsigned int pageLength)
 void SearchRenderer::setUserLang(const std::string& lang)
 {
   mp_impl->userlang = lang;
+}
+
+void SearchRenderer::setBookIdsByZimId(
+    const std::map<std::string, std::string>& bookIdsByZimId)
+{
+  mp_impl->bookIdsByZimId = bookIdsByZimId;
 }
 
 void SearchRenderer::setSearchPattern(const std::string& pattern)
@@ -228,12 +235,15 @@ std::string SearchRenderer::renderTemplate(const std::string& tmpl_str, const Na
   for (auto it = mp_impl->m_srs.begin(); it != mp_impl->m_srs.end(); it++) {
     kainjow::mustache::data result;
     const std::string zim_id(it.getZimId());
-    const auto path = nameMapper.getNameForId(zim_id) + "/" + it.getPath();
+    const auto bookIdIt = mp_impl->bookIdsByZimId.find(zim_id);
+    const std::string& bookId
+        = bookIdIt != mp_impl->bookIdsByZimId.end() ? bookIdIt->second : zim_id;
+    const auto path = nameMapper.getNameForId(bookId) + "/" + it.getPath();
     result.set("title", it.getTitle());
     result.set("absolutePath", absPathPrefix + urlEncode(path));
     result.set("snippet", it.getSnippet());
     if (library) {
-      const std::string bookTitle = library->getBookById(zim_id).getTitle();
+      const std::string bookTitle = library->getBookById(bookId).getTitle();
       const ParameterizedMessage bookInfoMsg("search-result-book-info",
           {{"BOOK_TITLE", bookTitle}}
       );

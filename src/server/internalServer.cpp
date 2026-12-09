@@ -1160,6 +1160,14 @@ std::unique_ptr<Response> InternalServer::handle_search_request(const RequestCon
   renderer.setSearchProtocolPrefix(m_root + "/search");
   renderer.setPageLength(pageLength);
   renderer.setUserLang(request.get_user_language());
+  std::map<std::string, std::string> bookIdsByZimId;
+  for (const auto& bookId : bookIds) {
+    if (const auto archive = mp_library->getArchiveById(bookId)) {
+      // libzim keeps the first of several archives with the same UUID
+      bookIdsByZimId.emplace(std::string(archive->getUuid()), bookId);
+    }
+  }
+  renderer.setBookIdsByZimId(bookIdsByZimId);
   if (request.get_requested_format() == "xml") {
     return ContentResponse::build(
       renderer.getXml(*mp_nameMapper, mp_library.get()),

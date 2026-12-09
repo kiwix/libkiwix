@@ -1571,6 +1571,54 @@ TEST(LibForServerSearchTest, searchResults)
   }
 }
 
+// Regression test for #803: when the id of a book in the library differs from
+// the UUID of its ZIM file, search results must still be rendered.
+TEST(LibWithMismatchedBookIdsTest, searchResults)
+{
+  ZimFileServer zfs(SERVER_PORT, ZimFileServer::DEFAULT_OPTIONS, "./test/lib_with_mismatched_book_ids.opds");
+
+  {
+    const auto r = zfs.GET("/ROOT%23%3F/search?books.name=example&pattern=wiki");
+    ASSERT_EQ(r->status, 200);
+    EXPECT_NE(r->body.find(R"(href="/ROOT%23%3F/content/example/Wikibooks.html")"), std::string::npos);
+    EXPECT_NE(r->body.find("from Wikibooks"), std::string::npos);
+  }
+
+  {
+    const auto r = zfs.GET("/ROOT%23%3F/search?format=xml&books.name=example&pattern=wiki");
+    ASSERT_EQ(r->status, 200);
+    EXPECT_NE(r->body.find("/ROOT%23%3F/content/example/Wikibooks.html"), std::string::npos);
+    EXPECT_NE(r->body.find("<book>\n          <title>Wikibooks</title>"), std::string::npos);
+  }
+
+  {
+    // Both books take part in the search and both have results
+    const auto r = zfs.GET("/ROOT%23%3F/search?books.name=example&books.name=zimfile&pattern=book");
+    ASSERT_EQ(r->status, 200);
+    EXPECT_NE(r->body.find("/ROOT%23%3F/content/example/"), std::string::npos);
+    EXPECT_NE(r->body.find("/ROOT%23%3F/content/zimfile/"), std::string::npos);
+    EXPECT_NE(r->body.find("from Wikibooks"), std::string::npos);
+    EXPECT_NE(r->body.find("from Ray Charles"), std::string::npos);
+  }
+}
+
+// libzim drops a ZIM file that is already part of a search (and one without
+// a full-text index), so the index of a result's ZIM file in the search can
+// differ from the index of its book in the selected book set.
+TEST(LibWithMismatchedBookIdsTest, searchResultsWithDuplicatedZimFile)
+{
+  ZimFileServer zfs(SERVER_PORT, ZimFileServer::DEFAULT_OPTIONS, "./test/lib_with_duplicated_zim.opds");
+
+  const auto r = zfs.GET("/ROOT%23%3F/search?pattern=book"
+                         "&books.id=00000000-0000-0000-0000-000000000001"
+                         "&books.id=00000000-0000-0000-0000-000000000002"
+                         "&books.id=00000000-0000-0000-0000-000000000003");
+  ASSERT_EQ(r->status, 200);
+  EXPECT_NE(r->body.find("/ROOT%23%3F/content/zimfile/A/"), std::string::npos);
+  EXPECT_NE(r->body.find("from Ray Charles"), std::string::npos);
+  EXPECT_EQ(r->body.find("/ROOT%23%3F/content/example/A/"), std::string::npos);
+}
+
 std::string invalidRequestErrorHtml(std::string url,
                                     std::string errorMsgId,
                                     std::string errorMsgParamsJSON,
