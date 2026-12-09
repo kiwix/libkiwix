@@ -301,6 +301,233 @@ function observeIframeTitle() {
   });
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// Content favicon
+////////////////////////////////////////////////////////////////////////////////
+
+// The rel words identifying the icon links that are mirrored from the content
+// page into the viewer page.
+const CONTENT_ICON_RELS = [
+  'icon',
+  'apple-touch-icon',
+  'apple-touch-icon-precomposed',
+];
+
+// Returns the CONTENT_ICON_RELS word of a link, or null if it is not an icon.
+// rel is a space-separated list of words in any order ("shortcut icon",
+// "icon shortcut", "alternate icon"...), matched case-insensitively.
+function iconRelOf(link) {
+  const relWords = (link.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+  return relWords.find(word => CONTENT_ICON_RELS.includes(word)) || null;
+}
+
+let iframeIconObserver = null;
+let appliedIconUrls = [];
+let appliedIconBook = null;
+
+let hiddenDefaultIcons = null;
+
+function hideDefaultIcons() {
+  if ( hiddenDefaultIcons ) {
+    return;
+  }
+  hiddenDefaultIcons = Array.from(
+    document.querySelectorAll('link[rel]:not([data-kiwix-content-icon])')
+  ).filter(link => iconRelOf(link) !== null);
+  hiddenDefaultIcons.forEach(link => link.remove());
+}
+
+function restoreDefaultIcons() {
+  if ( !hiddenDefaultIcons ) {
+    return;
+  }
+  hiddenDefaultIcons.forEach(link => document.head.appendChild(link));
+  hiddenDefaultIcons = null;
+}
+
+function removeAppliedIcons() {
+  document.querySelectorAll('link[data-kiwix-content-icon]').forEach(link => link.remove());
+  appliedIconUrls = [];
+  appliedIconBook = null;
+  restoreDefaultIcons();
+}
+
+function applyIcons(icons, book) {
+  const urls = icons.map(icon => icon.href);
+  if ( urls.join('\n') == appliedIconUrls.join('\n') ) {
+    return;
+  }
+  removeAppliedIcons();
+  if ( icons.length == 0 ) {
+    return;
+  }
+  hideDefaultIcons();
+  for ( const icon of icons ) {
+    const link = document.createElement('link');
+    link.setAttribute('rel', icon.rel || 'icon');
+    link.setAttribute('href', icon.href);
+    link.setAttribute('data-kiwix-content-icon', '');
+    if ( icon.type ) {
+      link.setAttribute('type', icon.type);
+    }
+    if ( icon.sizes ) {
+      link.setAttribute('sizes', icon.sizes);
+    }
+    document.head.appendChild(link);
+  }
+  appliedIconUrls = urls;
+  appliedIconBook = book;
+}
+
+function contentIconsOf(iframeDocument) {
+  const icons = [];
+  for ( const link of iframeDocument.querySelectorAll('link[rel][href]') ) {
+    const rel = iconRelOf(link);
+    const hrefAttribute = link.getAttribute('href');
+    if ( !rel || !hrefAttribute ) {
+      continue;
+    }
+    let href;
+    try {
+      // Icon hrefs are usually relative to the page inside the ZIM, so they
+      // have to be made absolute before being moved into the viewer document.
+      const absoluteUrl = new URL(hrefAttribute, iframeDocument.baseURI);
+      // Only icons served by kiwix-serve can be displayed: the ones pointing
+      // to the original website are not available offline and are blocked by
+      // the Content-Security-Policy of the viewer page.
+      if ( absoluteUrl.protocol != 'data:' &&
+           !absoluteUrl.href.startsWith(`${FULL_ROOT_URL}/content/`) ) {
+        continue;
+      }
+      href = absoluteUrl.href;
+    } catch ( error ) {
+      continue;
+    }
+    icons.push({
+      rel: rel,
+      href: href,
+      type: link.getAttribute('type'),
+      sizes: link.getAttribute('sizes'),
+    });
+  }
+  return icons;
+}
+
+// The book is taken from the URL of the page that was just loaded rather
+// than from currentBook, which is only updated once the book title has been
+// fetched asynchronously and may still refer to the previous book.
+function contentBookOf(iframeDocument) {
+  const url = iframeDocument.location.href;
+
+  // On a search page the book is given by the books.name (or content)
+  // parameter. A search across all books gives no book.
+  const searchPrefix = `${FULL_ROOT_URL}/search?`;
+  if ( url.startsWith(searchPrefix) ) {
+    const query = url.slice(searchPrefix.length).split('#')[0];
+    return getBookFromUserUrl(`search?${query}`);
+  }
+
+  const contentPrefix = `${FULL_ROOT_URL}/content/`;
+  if ( !url.startsWith(contentPrefix) ) {
+    return null;
+  }
+  const encodedBook = url.slice(contentPrefix.length).split(/[/?#]/)[0];
+  if ( !encodedBook ) {
+    return null;
+  }
+  try {
+    // Decoded, like the book names read from search URLs.
+    return decodeURIComponent(encodedBook);
+  } catch ( error ) {
+    return null;
+  }
+}
+
+// Books whose illustration availability has already been checked, so that
+// the server is queried at most once per book.
+const bookIllustrationChecks = new Map();
+
+function bookIllustrationUrl(book) {
+  return `${FULL_ROOT_URL}/raw/${encodeURIComponent(book)}/meta/Illustration_48x48@1`;
+}
+
+function hasBookIllustration(book) {
+  if ( !bookIllustrationChecks.has(book) ) {
+    const check = fetch(bookIllustrationUrl(book), { method: 'HEAD' })
+                  .then(response => response.ok)
+                  .catch(() => false);
+    bookIllustrationChecks.set(book, check);
+  }
+  return bookIllustrationChecks.get(book);
+}
+
+function updateViewerIcon() {
+  const iframeDocument = contentIframe.contentDocument;
+  if ( !iframeDocument ) {
+    return;
+  }
+
+  const book = contentBookOf(iframeDocument);
+  const contentIcons = contentIconsOf(iframeDocument);
+  if ( contentIcons.length > 0 ) {
+    applyIcons(contentIcons, book);
+    return;
+  }
+
+  if ( book && appliedIconBook == book ) {
+    // This page has no icon of its own, but an icon (the one of a previous
+    // page or the book illustration) is already applied for this book: keep it.
+    return;
+  }
+
+  if ( !book ) {
+    // Fall back to the default icons declared in viewer.html
+    removeAppliedIcons();
+    return;
+  }
+
+  // Fall back to the book illustration, or to the default icons declared in
+  // viewer.html if the book has none.
+  hasBookIllustration(book).then(hasIllustration => {
+    if ( contentIframe.contentDocument != iframeDocument ||
+         contentIconsOf(iframeDocument).length > 0 ) {
+      // Another page has been loaded in the meantime, or the page has added
+      // its own icon while the request was pending.
+      return;
+    }
+    if ( hasIllustration ) {
+      applyIcons([{
+        href: bookIllustrationUrl(book),
+        type: 'image/png',
+        sizes: '48x48',
+      }], book);
+    } else {
+      removeAppliedIcons();
+    }
+  });
+}
+
+function observeIframeIcon() {
+  if ( iframeIconObserver ) {
+    iframeIconObserver.disconnect();
+  }
+
+  const iframeDocument = contentIframe.contentDocument;
+  if ( !iframeDocument ) {
+    return;
+  }
+
+  updateViewerIcon();
+
+  iframeIconObserver = new MutationObserver(updateViewerIcon);
+  iframeIconObserver.observe(iframeDocument.head || iframeDocument.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['href', 'rel'],
+  });
+}
+
 function handle_content_url_change() {
   const iframeLocation = contentIframe.contentWindow.location;
 
@@ -472,6 +699,7 @@ function on_content_load() {
   contentIframe.contentWindow.onhashchange = handle_content_url_change;
   setInterval(handle_content_url_change, 100);
   observeIframeTitle();
+  observeIframeIcon();
   setup_chaperon_mode();
 }
 
