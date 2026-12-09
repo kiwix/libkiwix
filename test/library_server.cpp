@@ -600,7 +600,7 @@ typedef std::vector<std::string> BookIds;
 
 } // unnamed namespace
 
-TEST_F(LibraryServerTest, catalog_v3_equally_relevant_entries_are_sorted_by_decreasing_popularity)
+TEST_F(LibraryServerTest, catalog_v3_entries_are_sorted_by_decreasing_popularity)
 {
   ZimFileServer server(8003, ZimFileServer::CATALOG_ONLY_MODE, "./test/lib_for_popularity_sort_test.opds");
 
@@ -658,8 +658,15 @@ TEST_F(LibraryServerTest, catalog_v3_entries_filtered_by_phrase_order)
 {
   const auto r = zfs1_->GET("/ROOT%23%3F/catalog/v3/entries?q=\"ray%20charles\"");
   EXPECT_EQ(r->status, 200);
+  // The phrase is in the title of "Ray Charles", but only in the description
+  // of "Charles, Ray" (which is more popular, but is in the 2nd tier)
   EXPECT_EQ(getBookIdsFromOPDSFeed(r->body),
-            BookIds({"charlesray", "raycharles"}));
+            BookIds({"raycharles", "charlesray"}));
+
+  // Pagination applies to the whole sorted list, tiers included
+  const auto r2 = zfs1_->GET("/ROOT%23%3F/catalog/v3/entries?q=\"ray%20charles\"&start=1&count=1");
+  EXPECT_EQ(r2->status, 200);
+  EXPECT_EQ(getBookIdsFromOPDSFeed(r2->body), BookIds({"charlesray"}));
 }
 
 TEST_F(LibraryServerTest, catalog_v2_entries_filtered_by_tag_prefix_order)
@@ -674,8 +681,10 @@ TEST_F(LibraryServerTest, catalog_v3_entries_filtered_by_tag_prefix_order)
 {
   const auto r = zfs1_->GET("/ROOT%23%3F/catalog/v3/entries?q=public_tag");
   EXPECT_EQ(r->status, 200);
+  // Both books match by their tags, hence are in the same tier. They are
+  // equally popular and have the same date, so they are in the library order.
   EXPECT_EQ(getBookIdsFromOPDSFeed(r->body),
-            BookIds({"raycharles_uncategorized", "raycharles"}));
+            BookIds({"raycharles", "raycharles_uncategorized"}));
 }
 
 TEST_F(LibraryServerTest, catalog_v2_entries_filtered_by_language_order)

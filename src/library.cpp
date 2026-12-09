@@ -628,7 +628,10 @@ bool willSelectEverything(const Xapian::Query& query)
 }
 
 
-Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter)
+// If defaultPrefix is not empty, the words of the query that are not
+// explicitly assigned to a field are searched in the field with that prefix
+Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter,
+                                              const std::string& defaultPrefix = "")
 {
   if ( !filter.hasQuery() || filter.getQuery().empty() ) {
     // This is a thread-safe way to construct an equivalent of
@@ -658,7 +661,7 @@ Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter)
                    | Xapian::QueryParser::FLAG_LOVEHATE
                    | Xapian::QueryParser::FLAG_WILDCARD
                    | partialQueryFlag;
-  return queryParser.parse_query(normalizeText(filter.getQuery()), flags);
+  return queryParser.parse_query(normalizeText(filter.getQuery()), flags, defaultPrefix);
 }
 
 Xapian::Query nameQuery(const std::string& name)
@@ -737,13 +740,15 @@ Xapian::Query tagsQuery(const Filter::Tags& acceptTags, const Filter::Tags& reje
   return q;
 }
 
-// If onlyQueryIsScored is true, the criteria other than the free text query
-// only select books and don't contribute to their relevance.
-Xapian::Query buildXapianQuery(const Filter& filter, bool onlyQueryIsScored)
+// Combines the given free text query with the other criteria of the filter.
+// If onlyQueryIsScored is true, the criteria only select books and don't
+// contribute to their relevance.
+Xapian::Query addCriteriaToQuery(const Filter& filter,
+                                 Xapian::Query q,
+                                 bool onlyQueryIsScored)
 {
   const auto op = onlyQueryIsScored ? Xapian::Query::OP_FILTER
                                     : Xapian::Query::OP_AND;
-  auto q = buildXapianQueryFromFilterQuery(filter);
   if ( filter.hasName() ) {
     q = Xapian::Query(op, q, nameQuery(filter.getName()));
   }
@@ -772,38 +777,74 @@ Xapian::Query buildXapianQuery(const Filter& filter, bool onlyQueryIsScored)
   return q;
 }
 
+Xapian::Query buildXapianQuery(const Filter& filter, bool onlyQueryIsScored)
+{
+  return addCriteriaToQuery(filter,
+                            buildXapianQueryFromFilterQuery(filter),
+                            onlyQueryIsScored);
+}
+
+Library::BookIdCollection getBookIdsFromMSet(const Xapian::MSet& results)
+{
+  Library::BookIdCollection bookIds;
+  for ( auto it = results.begin(); it != results.end(); ++it ) {
+    bookIds.push_back(it.get_document().get_data());
+  }
+  return bookIds;
+}
+
 } // unnamed namespace
 
 Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterResultOrder order) const
 {
-  const bool sorted = order == FilterResultOrder::RELEVANCE_THEN_POPULARITY;
-  const auto query = buildXapianQuery(filter, sorted);
+  if ( order == FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY ) {
+    return sortedFilterViaBookDB(filter);
+  }
 
-  if ( !sorted && willSelectEverything(query) )
+  const auto query = buildXapianQuery(filter, false);
+
+  if ( willSelectEverything(query) )
     return getBooksIds();
-
-  BookIdCollection bookIds;
 
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   Xapian::Enquire enquire(*m_bookDB);
   enquire.set_query(query);
-  Xapian::MultiValueKeyMaker popularityThenDate;
-  if ( sorted ) {
-    popularityThenDate.add_value(POPULARITY_SLOT, /*reverse=*/true);
-    popularityThenDate.add_value(DATE_SLOT, /*reverse=*/true);
-    if ( filter.hasQuery() && !filter.getQuery().empty() ) {
-      enquire.set_sort_by_relevance_then_key(&popularityThenDate, false);
-    } else {
-      // Without a free text query all books are equally relevant (the
-      // weights Xapian computes for a match-all query are meaningless)
-      enquire.set_sort_by_key(&popularityThenDate, false);
-    }
-  }
-  const auto results = enquire.get_mset(0, m_books.size());
-  for ( auto it = results.begin(); it != results.end(); ++it  ) {
-    bookIds.push_back(it.get_document().get_data());
+  return getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
+}
+
+Library::BookIdCollection
+Library::sortedFilterViaBookDB(const Filter& filter) const
+{
+  // The books matching the free text query (if any) are split into tiers.
+  // Within a tier they are ordered by decreasing popularity, then newest
+  // first. The criteria other than the free text query only select books.
+  std::vector<Xapian::Query> tiers;
+  if ( filter.hasQuery() && !filter.getQuery().empty() ) {
+    // 1st tier: the query matches the title of the book
+    const auto titleMatches = buildXapianQueryFromFilterQuery(filter, "S");
+    // 2nd tier: the other matches (description, tags, explicit fields)
+    const auto otherMatches = Xapian::Query(Xapian::Query::OP_AND_NOT,
+                                            buildXapianQueryFromFilterQuery(filter),
+                                            titleMatches);
+    tiers.push_back(addCriteriaToQuery(filter, titleMatches, true));
+    tiers.push_back(addCriteriaToQuery(filter, otherMatches, true));
+  } else {
+    tiers.push_back(buildXapianQuery(filter, true));
   }
 
+  Xapian::MultiValueKeyMaker popularityThenDate;
+  popularityThenDate.add_value(POPULARITY_SLOT, /*reverse=*/true);
+  popularityThenDate.add_value(DATE_SLOT, /*reverse=*/true);
+
+  BookIdCollection bookIds;
+  std::lock_guard<std::recursive_mutex> lock(m_mutex);
+  for ( const auto& tier : tiers ) {
+    Xapian::Enquire enquire(*m_bookDB);
+    enquire.set_query(tier);
+    enquire.set_sort_by_key(&popularityThenDate, false);
+    const auto ids = getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
+    bookIds.insert(bookIds.end(), ids.begin(), ids.end());
+  }
   return bookIds;
 }
 

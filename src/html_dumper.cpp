@@ -69,9 +69,9 @@ kainjow::mustache::list getTagList(std::string tags)
 std::string HTMLDumper::dumpPlainHTML(kiwix::Filter filter) const
 {
   kainjow::mustache::list booksData;
-  // As in /catalog/v3: the most relevant books first, the most popular ones
-  // among equally relevant books
-  const auto filteredBooks = library->filter(filter, FilterResultOrder::RELEVANCE_THEN_POPULARITY);
+  // As in /catalog/v3: the books whose title matches the query first, the
+  // most popular ones first within these two groups
+  const auto filteredBooks = library->filter(filter, FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY);
   const auto searchQuery = filter.getQuery();
   auto languages = getLanguageData();
   auto categories = getCategoryData();

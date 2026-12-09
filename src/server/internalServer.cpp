@@ -1263,9 +1263,9 @@ InternalServer::search_catalog(const RequestContext& request,
         filter.titleId(request.get_argument("titleid"));
       } catch (const std::out_of_range&) {}
     }
-    // The /catalog/v3 endpoint returns the most relevant books first, and
-    // the most popular ones among equally relevant books
-    const auto order = isV3 ? FilterResultOrder::RELEVANCE_THEN_POPULARITY
+    // The /catalog/v3 endpoint returns the books whose title matches the
+    // query first, and the most popular ones first within these two groups
+    const auto order = isV3 ? FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY
                             : FilterResultOrder::UNSPECIFIED;
     std::vector<std::string> bookIdsToDump = mp_library->filter(filter, order);
     const auto totalResults = bookIdsToDump.size();

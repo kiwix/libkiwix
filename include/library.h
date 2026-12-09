@@ -51,13 +51,16 @@ enum class FilterResultOrder {
   /// No order is guaranteed
   UNSPECIFIED,
 
-  /// Decreasing relevance, then decreasing popularity, then newest first.
+  /// Books whose title matches the free text query (Filter::query()) come
+  /// first, then the other books matching the query (description, tags,
+  /// explicit fields). Within each of these two tiers, books are ordered by
+  /// decreasing popularity, then newest first.
   ///
-  /// Only the free text query (Filter::query()) is taken into account for
-  /// the relevance; the other criteria only select books. Hence, without a
-  /// free text query, all books are equally relevant. Books with unknown
-  /// popularity are treated as having an average popularity (50).
-  RELEVANCE_THEN_POPULARITY
+  /// Only the free text query is taken into account; the other criteria
+  /// only select books. Hence, without a free text query, all books are
+  /// in the same tier. Books with unknown popularity are treated as having
+  /// an average popularity (50).
+  TITLE_MATCHES_THEN_POPULARITY
 };
 enum supportedListMode {
   ALL = 0,
@@ -540,6 +543,7 @@ private: // functions
   AttributeCounts getBookAttributeCounts(BookStrPropMemFn p) const;
   std::vector<std::string> getBookPropValueSet(BookStrPropMemFn p) const;
   BookIdCollection filterViaBookDB(const Filter& filter, FilterResultOrder order) const;
+  BookIdCollection sortedFilterViaBookDB(const Filter& filter) const;
   std::string getBestFromBookCollection(BookIdCollection books, const Bookmark& bookmark, MigrationMode migrationMode) const;
   unsigned int getBookCount_not_protected(const bool localBooks, const bool remoteBooks) const;
   void updateBookDB(const Book& book);
