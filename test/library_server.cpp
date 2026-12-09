@@ -225,21 +225,6 @@ TEST_P(LibraryServerTest, catalog_entries_filtered_by_words)
   );
 }
 
-TEST_P(LibraryServerTest, catalog_entries_filtered_by_phrase)
-{
-  TEST_CATALOG_ENDPOINT("entries?q=\"ray%20charles\"",
-    CATALOG_ENTRIES_PREAMBLE("?q=%22ray%20charles%22")
-    "  <title>Filtered Entries (q=%22ray%20charles%22)</title>\n"
-    "  <updated>YYYY-MM-DDThh:mm:ssZ</updated>\n"
-    "  <totalResults>2</totalResults>\n"
-    "  <startIndex>0</startIndex>\n"
-    "  <itemsPerPage>2</itemsPerPage>\n"
-    EO(CHARLES_RAY_OPDS_ENTRY)
-    EO(RAY_CHARLES_OPDS_ENTRY)
-    "</feed>\n"
-  );
-}
-
 TEST_P(LibraryServerTest, catalog_entries_filtering_via_prefix_search)
 {
   {
@@ -661,6 +646,38 @@ TEST_F(LibraryServerTest, catalog_v2_entries_are_not_sorted_by_popularity)
             BookIds({"book_b", "book_c", "book_d"}));
 }
 
+TEST_F(LibraryServerTest, catalog_v2_entries_filtered_by_phrase_order)
+{
+  const auto r = zfs1_->GET("/ROOT%23%3F/catalog/v2/entries?q=\"ray%20charles\"");
+  EXPECT_EQ(r->status, 200);
+  EXPECT_EQ(getBookIdsFromOPDSFeed(r->body),
+            BookIds({"charlesray", "raycharles"}));
+}
+
+TEST_F(LibraryServerTest, catalog_v3_entries_filtered_by_phrase_order)
+{
+  const auto r = zfs1_->GET("/ROOT%23%3F/catalog/v3/entries?q=\"ray%20charles\"");
+  EXPECT_EQ(r->status, 200);
+  EXPECT_EQ(getBookIdsFromOPDSFeed(r->body),
+            BookIds({"charlesray", "raycharles"}));
+}
+
+TEST_F(LibraryServerTest, catalog_v2_entries_filtered_by_tag_prefix_order)
+{
+  const auto r = zfs1_->GET("/ROOT%23%3F/catalog/v2/entries?q=public_tag");
+  EXPECT_EQ(r->status, 200);
+  EXPECT_EQ(getBookIdsFromOPDSFeed(r->body),
+            BookIds({"raycharles_uncategorized", "raycharles"}));
+}
+
+TEST_F(LibraryServerTest, catalog_v3_entries_filtered_by_tag_prefix_order)
+{
+  const auto r = zfs1_->GET("/ROOT%23%3F/catalog/v3/entries?q=public_tag");
+  EXPECT_EQ(r->status, 200);
+  EXPECT_EQ(getBookIdsFromOPDSFeed(r->body),
+            BookIds({"raycharles_uncategorized", "raycharles"}));
+}
+
 TEST_F(LibraryServerTest, catalog_v2_entries_filtered_by_language_order)
 {
   const auto getBookIds = [this](const std::string& suburl) {
@@ -756,13 +773,8 @@ TEST_P(LibraryServerTest, catalog_entries_filtering_includes_public_tags)
                         EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
   );
 
-  // prefix search works on tag names
-  EXPECT_FILTERING_RESULTS("public_tag",
-                        2,
-                        EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
-                        EO(RAY_CHARLES_OPDS_ENTRY)
-  );
-
+  // prefix search works on tag names (see also
+  // catalog_v2/v3_entries_filtered_by_tag_prefix_order)
   EXPECT_FILTERING_RESULTS("value_of_a_public_tag",
                         1,
                         EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
