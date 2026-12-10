@@ -316,7 +316,6 @@ function handle_content_url_change() {
   const newHash = iframeUrl2UserUrl(iframeContentUrl, iframeContentQuery);
   history.replaceState(viewerState, null, makeURL(location.search, newHash));
   updateCurrentBookIfNeeded(newHash);
-  translateErrorPageIfNeeded();
 };
 
 ////////////////////////////////////////////////////////////////////////////////
