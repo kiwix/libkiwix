@@ -240,21 +240,6 @@ TEST_P(LibraryServerTest, catalog_entries_filtered_by_words)
   );
 }
 
-TEST_P(LibraryServerTest, catalog_entries_filtered_by_phrase)
-{
-  TEST_CATALOG_ENDPOINT("entries?q=\"ray%20charles\"",
-    CATALOG_ENTRIES_PREAMBLE("?q=%22ray%20charles%22")
-    "  <title>Filtered Entries (q=%22ray%20charles%22)</title>\n"
-    "  <updated>YYYY-MM-DDThh:mm:ssZ</updated>\n"
-    "  <totalResults>2</totalResults>\n"
-    "  <startIndex>0</startIndex>\n"
-    "  <itemsPerPage>2</itemsPerPage>\n"
-    EO(CHARLES_RAY_OPDS_ENTRY)
-    EO(RAY_CHARLES_OPDS_ENTRY)
-    "</feed>\n"
-  );
-}
-
 TEST_P(LibraryServerTest, catalog_entries_filtering_via_prefix_search)
 {
   {
@@ -440,33 +425,33 @@ TEST_P(LibraryServerTest, catalog_entries_filtering_special_queries)
   }
 }
 
+// Only single book results here: the order of the books differs between
+// /catalog/v2 and /catalog/v3 (see catalog_v2_entries_keep_their_order and
+// catalog_v3_entries_order_is_not_affected_by_filters)
 TEST_P(LibraryServerTest, catalog_entries_filtered_by_language)
 {
   {
-    TEST_CATALOG_ENDPOINT("entries?lang=eng",
-      CATALOG_ENTRIES_PREAMBLE("?lang=eng")
-      "  <title>Filtered Entries (lang=eng)</title>\n"
+    TEST_CATALOG_ENDPOINT("entries?lang=rus",
+      CATALOG_ENTRIES_PREAMBLE("?lang=rus")
+      "  <title>Filtered Entries (lang=rus)</title>\n"
       "  <updated>YYYY-MM-DDThh:mm:ssZ</updated>\n"
-      "  <totalResults>2</totalResults>\n"
+      "  <totalResults>1</totalResults>\n"
       "  <startIndex>0</startIndex>\n"
-      "  <itemsPerPage>2</itemsPerPage>\n"
+      "  <itemsPerPage>1</itemsPerPage>\n"
       EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
-      EO(RAY_CHARLES_OPDS_ENTRY)
       "</feed>\n"
     );
   }
 
   {
-    TEST_CATALOG_ENDPOINT("entries?lang=eng,fra",
-      CATALOG_ENTRIES_PREAMBLE("?lang=eng%2Cfra")
-      "  <title>Filtered Entries (lang=eng%2Cfra)</title>\n"
+    TEST_CATALOG_ENDPOINT("entries?lang=fra",
+      CATALOG_ENTRIES_PREAMBLE("?lang=fra")
+      "  <title>Filtered Entries (lang=fra)</title>\n"
       "  <updated>YYYY-MM-DDThh:mm:ssZ</updated>\n"
-      "  <totalResults>3</totalResults>\n"
+      "  <totalResults>1</totalResults>\n"
       "  <startIndex>0</startIndex>\n"
-      "  <itemsPerPage>3</itemsPerPage>\n"
+      "  <itemsPerPage>1</itemsPerPage>\n"
       EO(CHARLES_RAY_OPDS_ENTRY)
-      EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
-      EO(RAY_CHARLES_OPDS_ENTRY)
       "</feed>\n"
     );
   }
@@ -608,6 +593,104 @@ TEST_F(LibraryServerTest, catalog_v3_entries_filtered_by_title_id)
   );
 }
 
+// Only /catalog/v3 sorts its results (/catalog/v2 keeps its order), hence
+// the tests below are not parameterized by the catalog endpoint version.
+
+namespace
+{
+
+typedef std::vector<std::string> BookIds;
+
+// Returns the IDs of the books in the OPDS feed at the given URL, in the
+// order of the feed
+BookIds getCatalogBookIds(ZimFileServer& server, const std::string& url)
+{
+  const auto r = server.GET(url.c_str());
+  EXPECT_EQ(r->status, 200) << url;
+  BookIds bookIds;
+  const std::regex entryIdRegex("<entry>\\s*<id>urn:uuid:([^<]*)</id>");
+  for ( std::sregex_iterator it(r->body.begin(), r->body.end(), entryIdRegex), end;
+        it != end;
+        ++it ) {
+    bookIds.push_back((*it)[1]);
+  }
+  return bookIds;
+}
+
+} // unnamed namespace
+
+TEST_F(LibraryServerTest, catalog_v3_entries_are_sorted_by_decreasing_popularity)
+{
+  ZimFileServer server(8003, ZimFileServer::CATALOG_ONLY_MODE, "./test/lib_for_popularity_sort_test.opds");
+
+  // book_b has no popularity, hence is considered as popular as book_d (50).
+  // Equally popular books of the same date are in the order of the library.
+  EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v3/entries"),
+            BookIds({"book_c", "book_b", "book_d", "book_a", "book_e"}));
+  EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v3/partial_entries"),
+            BookIds({"book_c", "book_b", "book_d", "book_a", "book_e"}));
+
+  // All books match this query by their title, so they are in the same tier
+  EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v3/entries?q=book"),
+            BookIds({"book_c", "book_b", "book_d", "book_a", "book_e"}));
+
+  // Pagination applies to the sorted results
+  EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v3/entries?start=1&count=3"),
+            BookIds({"book_b", "book_d", "book_a"}));
+}
+
+TEST_F(LibraryServerTest, catalog_v3_entries_title_matches_come_first)
+{
+  // The phrase is in the title of "Ray Charles", but only in the description
+  // of "Charles, Ray" (which is more popular, but is in the 2nd tier)
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v3/entries?q=\"ray%20charles\""),
+            BookIds({"raycharles", "charlesray"}));
+
+  // Pagination applies to the whole sorted list, tiers included
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v3/entries?q=\"ray%20charles\"&start=1&count=1"),
+            BookIds({"charlesray"}));
+
+  // Both books match by their tags, hence are in the same tier. They are
+  // equally popular and have the same date, so they are in the library order.
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v3/entries?q=public_tag"),
+            BookIds({"raycharles", "raycharles_uncategorized"}));
+}
+
+TEST_F(LibraryServerTest, catalog_v3_entries_order_is_not_affected_by_filters)
+{
+  // The most popular books come first (charlesray has an unknown popularity,
+  // considered as 50, while both Ray Charles books have a popularity of 46).
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v3/entries?lang=eng"),
+            BookIds({"raycharles", "raycharles_uncategorized"}));
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v3/entries?lang=eng,fra"),
+            BookIds({"charlesray", "raycharles", "raycharles_uncategorized"}));
+}
+
+TEST_F(LibraryServerTest, catalog_v2_entries_keep_their_order)
+{
+  {
+    ZimFileServer server(8003, ZimFileServer::CATALOG_ONLY_MODE, "./test/lib_for_popularity_sort_test.opds");
+    EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v2/entries"),
+              BookIds({"book_a", "book_b", "book_c", "book_d", "book_e"}));
+    EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v2/partial_entries"),
+              BookIds({"book_a", "book_b", "book_c", "book_d", "book_e"}));
+    EXPECT_EQ(getCatalogBookIds(server, "/ROOT%23%3F/catalog/v2/entries?start=1&count=3"),
+              BookIds({"book_b", "book_c", "book_d"}));
+  }
+
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v2/entries?q=\"ray%20charles\""),
+            BookIds({"charlesray", "raycharles"}));
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v2/entries?q=public_tag"),
+            BookIds({"raycharles_uncategorized", "raycharles"}));
+
+  // The language criterion also contributes to the relevance, which depends
+  // on the length of the book title and description
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v2/entries?lang=eng"),
+            BookIds({"raycharles_uncategorized", "raycharles"}));
+  EXPECT_EQ(getCatalogBookIds(*zfs1_, "/ROOT%23%3F/catalog/v2/entries?lang=eng,fra"),
+            BookIds({"charlesray", "raycharles_uncategorized", "raycharles"}));
+}
+
 TEST_P(LibraryServerTest, catalog_individual_entry_access)
 {
   TEST_CATALOG_ENDPOINT("entry/raycharles",
@@ -670,13 +753,9 @@ TEST_P(LibraryServerTest, catalog_entries_filtering_includes_public_tags)
                         EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
   );
 
-  // prefix search works on tag names
-  EXPECT_FILTERING_RESULTS("public_tag",
-                        2,
-                        EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
-                        EO(RAY_CHARLES_OPDS_ENTRY)
-  );
-
+  // prefix search works on tag names (see also
+  // catalog_v2_entries_keep_their_order and
+  // catalog_v3_entries_title_matches_come_first)
   EXPECT_FILTERING_RESULTS("value_of_a_public_tag",
                         1,
                         EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
