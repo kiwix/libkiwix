@@ -29,6 +29,8 @@ def get_translation_info(filepath):
     lang_code = Path(filepath).stem
     with open(filepath, 'r', encoding="utf-8") as f:
         content = json.load(f)
+        if content.get("@metadata", {}).get("direction") not in ("ltr", "rtl"):
+            raise ValueError(f"Missing or invalid 'direction' in {filepath}")
         lang_name = content.get("name")
         translation_count = len(content)
         return dict(iso_code=lang_code,

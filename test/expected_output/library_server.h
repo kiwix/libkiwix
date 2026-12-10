@@ -67,7 +67,7 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    />\n" \
   "    <link\n" \
   "      type=\"text/css\"\n" \
-  "      href=\"/ROOT%23%3F/skin/index.css?cacheid=469a47e3\"\n" \
+  "      href=\"/ROOT%23%3F/skin/index.css?cacheid=cdd832f9\"\n" \
   "      rel=\"Stylesheet\"\n" \
   "    />\n" \
   "    <link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/ROOT%23%3F/skin/favicon/apple-touch-icon.png?cacheid=f86f8df3\">\n" \
