@@ -1518,3 +1518,377 @@ TEST(LibraryOpdsExportTest, allInOne)
 }
 
 };
+namespace
+{
+
+// The popularity of a book that has none
+const int UNKNOWN = -1;
+
+// The fields of a test book
+struct BookData
+{
+  std::string id;
+  std::string title;
+  std::string description;
+  std::string lang;
+  std::string name;
+  std::string flavour;
+  std::string date;
+  int popularity;
+  std::string tags = "";
+  std::string publisher = "";
+};
+
+kiwix::Book makeBook(const BookData& data)
+{
+  kiwix::Book book;
+  book.setId(data.id);
+  book.setTitle(data.title);
+  book.setDescription(data.description);
+  book.setLanguage(data.lang);
+  book.setName(data.name);
+  book.setFlavour(data.flavour);
+  book.setDate(data.date);
+  if ( data.popularity != UNKNOWN ) {
+    book.setPopularity(data.popularity);
+  }
+  book.setTags(data.tags);
+  book.setPublisher(data.publisher);
+  return book;
+}
+
+BookData getBookData(const kiwix::Book& book)
+{
+  return BookData{
+    book.getId(),
+    book.getTitle(),
+    book.getDescription(),
+    book.getCommaSeparatedLanguages(),
+    book.getName(),
+    book.getFlavour(),
+    book.getDate(),
+    book.hasPopularity() ? int(book.getPopularity()) : UNKNOWN,
+    book.getTags(),
+    book.getPublisher()
+  };
+}
+
+// One line per book, so that a failed comparison is shown as a line by line
+// diff
+std::string toText(const std::vector<BookData>& books)
+{
+  std::ostringstream oss;
+  for ( const auto& b : books ) {
+    oss << b.id << " | " << b.title << " | " << b.description
+        << " | " << b.lang << " | " << b.name << " | " << b.flavour
+        << " | " << b.date << " | popularity: "
+        << (b.popularity == UNKNOWN ? "unknown" : std::to_string(b.popularity));
+    if ( !b.tags.empty() ) {
+      oss << " | tags: " << b.tags;
+    }
+    if ( !b.publisher.empty() ) {
+      oss << " | publisher: " << b.publisher;
+    }
+    oss << "\n";
+  }
+  return oss.str();
+}
+
+class LibraryFilterOrderTestBase : public ::testing::Test
+{
+protected:
+  typedef kiwix::Library::BookIdCollection BookIdCollection;
+
+  void addBooks(const std::vector<BookData>& books)
+  {
+    for ( const auto& book : books ) {
+      lib->addBook(makeBook(book));
+    }
+  }
+
+  void checkSortedFilterResults(const kiwix::Filter& filter,
+                                const std::vector<BookData>& expectedBooks) const
+  {
+    const auto bookIds = lib->filter(filter, kiwix::FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY);
+
+    std::vector<BookData> books;
+    for ( const auto& id : bookIds ) {
+      books.push_back(getBookData(lib->getBookById(id)));
+    }
+    EXPECT_EQ(toText(books), toText(expectedBooks));
+
+    // Sorting doesn't change the set of the selected books
+    auto sortedIds = bookIds;
+    std::sort(sortedIds.begin(), sortedIds.end());
+    EXPECT_EQ(std::adjacent_find(sortedIds.begin(), sortedIds.end()), sortedIds.end())
+      << "A book is listed more than once";
+    auto unsortedIds = lib->filter(filter);
+    std::sort(unsortedIds.begin(), unsortedIds.end());
+    EXPECT_EQ(sortedIds, unsortedIds);
+  }
+
+  const std::shared_ptr<kiwix::Library> lib = kiwix::Library::create();
+};
+
+// Checks that lib->filter(f, TITLE_MATCHES_THEN_POPULARITY) returns the
+// given books (BookData) in the given order, and that it selects the same
+// books as lib->filter(f).
+#define EXPECT_SORTED_FILTER_RESULTS(f, ...)         \
+  do {                                               \
+    SCOPED_TRACE(#f);                                \
+    checkSortedFilterResults(f, { __VA_ARGS__ });    \
+  } while (0)
+
+class LibraryFilterOrderTest : public LibraryFilterOrderTestBase
+{
+protected:
+  void SetUp() override
+  {
+    addBooks({
+    // id    title        description    lang   name        flavour  date          popularity
+      {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+      {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+      {"z3", "Zebra",     "Lion facts",  "eng", "zebra_z3", "nopic", "2020-01-01", UNKNOWN},
+      {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+      {"z5", "Zebra",     "Lion facts",  "fra", "zebra_z5", "maxi",  "2020-01-01", 100},
+
+      {"w1", "Wikipedia", "The free encyclopedia that anyone can edit, with many many many articles",
+                                         "eng", "wikipedia", "maxi", "2020-01-01", 80},
+      {"w2", "Wiki",      "Short",       "eng", "wiki",     "maxi",  "2020-01-01", 20},
+
+      // Releases of the same title
+      {"r1", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2023-01-01", UNKNOWN},
+      {"r2", "Rose",      "Flowers",     "eng", "rose",     "nopic", "2025-01-01", UNKNOWN},
+      {"r3", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2024-01-01", UNKNOWN},
+    });
+  }
+};
+
+} // unnamed namespace
+
+TEST_F(LibraryFilterOrderTest, withoutCriteriaMostPopularFirstThenNewest)
+{
+  // Unknown popularity counts as 50
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter(),
+    {"z5", "Zebra",     "Lion facts",  "fra", "zebra_z5", "maxi",  "2020-01-01", 100},
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"w1", "Wikipedia", "The free encyclopedia that anyone can edit, with many many many articles",
+                                       "eng", "wikipedia", "maxi", "2020-01-01", 80},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"r2", "Rose",      "Flowers",     "eng", "rose",     "nopic", "2025-01-01", UNKNOWN},
+    {"r3", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2024-01-01", UNKNOWN},
+    {"r1", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2023-01-01", UNKNOWN},
+    {"z3", "Zebra",     "Lion facts",  "eng", "zebra_z3", "nopic", "2020-01-01", UNKNOWN},
+    {"w2", "Wiki",      "Short",       "eng", "wiki",     "maxi",  "2020-01-01", 20},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+}
+
+TEST_F(LibraryFilterOrderTest, nonQueryCriteriaDontAffectTheOrder)
+{
+  // The language criterion doesn't make w1 (with its long description)
+  // less relevant than the other books
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().lang("eng"),
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"w1", "Wikipedia", "The free encyclopedia that anyone can edit, with many many many articles",
+                                       "eng", "wikipedia", "maxi", "2020-01-01", 80},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"r2", "Rose",      "Flowers",     "eng", "rose",     "nopic", "2025-01-01", UNKNOWN},
+    {"r3", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2024-01-01", UNKNOWN},
+    {"r1", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2023-01-01", UNKNOWN},
+    {"z3", "Zebra",     "Lion facts",  "eng", "zebra_z3", "nopic", "2020-01-01", UNKNOWN},
+    {"w2", "Wiki",      "Short",       "eng", "wiki",     "maxi",  "2020-01-01", 20},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().lang("eng").flavour("maxi"),
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"w1", "Wikipedia", "The free encyclopedia that anyone can edit, with many many many articles",
+                                       "eng", "wikipedia", "maxi", "2020-01-01", 80},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"r3", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2024-01-01", UNKNOWN},
+    {"r1", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2023-01-01", UNKNOWN},
+    {"w2", "Wiki",      "Short",       "eng", "wiki",     "maxi",  "2020-01-01", 20},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().name("wiki"),
+    {"w2", "Wiki",      "Short",       "eng", "wiki",     "maxi",  "2020-01-01", 20},
+  );
+}
+
+TEST_F(LibraryFilterOrderTest, withQueryTitleMatchesAreOrderedByPopularity)
+{
+  // The query word is in the title of all these books, so they are ordered
+  // by popularity only (z1 has the query word also in its description, but
+  // this doesn't move it up)
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("zebra"),
+    {"z5", "Zebra",     "Lion facts",  "fra", "zebra_z5", "maxi",  "2020-01-01", 100},
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"z3", "Zebra",     "Lion facts",  "eng", "zebra_z3", "nopic", "2020-01-01", UNKNOWN},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+}
+
+TEST_F(LibraryFilterOrderTest, nonQueryCriteriaDontAffectTheOrderOfQueryResults)
+{
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("zebra").lang("eng"),
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"z3", "Zebra",     "Lion facts",  "eng", "zebra_z3", "nopic", "2020-01-01", UNKNOWN},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("zebra").flavour("maxi"),
+    {"z5", "Zebra",     "Lion facts",  "fra", "zebra_z5", "maxi",  "2020-01-01", 100},
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+}
+
+TEST_F(LibraryFilterOrderTest, fieldSyntaxInQuery)
+{
+  // A field of the query is part of the query: it selects books like any
+  // other word of the query.
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("zebra flavour:maxi"),
+    {"z5", "Zebra",     "Lion facts",  "fra", "zebra_z5", "maxi",  "2020-01-01", 100},
+    {"z2", "Zebra",     "Lion facts",  "eng", "zebra_z2", "maxi",  "2020-01-01", 90},
+    {"z4", "Zebra",     "Lion facts",  "eng", "zebra_z4", "maxi",  "2020-01-01", 70},
+    {"z1", "Zebra",     "Zebra facts", "eng", "zebra_z1", "maxi",  "2020-01-01", 10},
+  );
+}
+
+TEST_F(LibraryFilterOrderTest, releasesOfTheSameTitleNewestFirst)
+{
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().name("rose"),
+    {"r2", "Rose",      "Flowers",     "eng", "rose",     "nopic", "2025-01-01", UNKNOWN},
+    {"r3", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2024-01-01", UNKNOWN},
+    {"r1", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2023-01-01", UNKNOWN},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().name("rose").flavour("maxi"),
+    {"r3", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2024-01-01", UNKNOWN},
+    {"r1", "Rose",      "Flowers",     "eng", "rose",     "maxi",  "2023-01-01", UNKNOWN},
+  );
+}
+
+namespace
+{
+
+class LibraryTitleMatchOrderTest : public LibraryFilterOrderTestBase
+{
+protected:
+  void SetUp() override
+  {
+    // t4 is about medicine only by its tags, t6 only by its publisher
+    addBooks({
+    // id    title                     description           lang   name  flavour date          popularity  tags        publisher
+      {"t1", "Medicine basics",        "Introduction",       "eng", "t1", "maxi", "2020-01-01", 10},
+      {"t2", "Medicines of the world", "A very long description that makes this book much longer than the others",
+                                                             "eng", "t2", "maxi", "2020-01-01", 90},
+      {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+      {"t4", "Cooking",                "Recipes",            "eng", "t4", "maxi", "2020-01-01", 60,         "medicine"},
+      {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+      {"t6", "Wikipedia",              "Encyclopedia",       "eng", "t6", "maxi", "2020-01-01", 100,        "",         "Medicine Inc"},
+    });
+  }
+};
+
+} // unnamed namespace
+
+TEST_F(LibraryTitleMatchOrderTest, titleMatchesComeBeforeOtherMatches)
+{
+  // t2, t1 and t5 have the word in their title (t2 as a longer word, but it
+  // is a prefix match), t3 in its description, t4 in its tags. The
+  // popularity only orders the books of the same tier. t2 has by far the
+  // longest description (which would lower its relevance) but it is the most
+  // popular title match. t6 is not matched: its publisher is not searched
+  // without a field name.
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medicine"),
+    {"t2", "Medicines of the world", "A very long description that makes this book much longer than the others",
+                                                           "eng", "t2", "maxi", "2020-01-01", 90},
+    {"t1", "Medicine basics",        "Introduction",       "eng", "t1", "maxi", "2020-01-01", 10},
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+    {"t4", "Cooking",                "Recipes",            "eng", "t4", "maxi", "2020-01-01", 60,  "medicine"},
+  );
+}
+
+TEST_F(LibraryTitleMatchOrderTest, titleMatchIsAPrefixMatch)
+{
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medic"),
+    {"t2", "Medicines of the world", "A very long description that makes this book much longer than the others",
+                                                           "eng", "t2", "maxi", "2020-01-01", 90},
+    {"t1", "Medicine basics",        "Introduction",       "eng", "t1", "maxi", "2020-01-01", 10},
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+    {"t4", "Cooking",                "Recipes",            "eng", "t4", "maxi", "2020-01-01", 60,  "medicine"},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medic", /*partial=*/false),
+    /* no books */
+  );
+}
+
+TEST_F(LibraryTitleMatchOrderTest, allWordsMustBeInTheTitleForATitleMatch)
+{
+  // Both t3 and t5 have "guide" in their title
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("guide"),
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+  );
+
+  // t5 matches both words in the title. t3 has "guide" in the title but
+  // "medicine" only in the description, so it is in the 2nd tier.
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medicine guide"),
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+  );
+}
+
+TEST_F(LibraryTitleMatchOrderTest, explicitFieldsOfTheQueryAreNotAffectedByTheTitleTier)
+{
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("description:medicine"),
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("title:medicine"),
+    {"t2", "Medicines of the world", "A very long description that makes this book much longer than the others",
+                                                           "eng", "t2", "maxi", "2020-01-01", 90},
+    {"t1", "Medicine basics",        "Introduction",       "eng", "t1", "maxi", "2020-01-01", 10},
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("publisher:medicine"),
+    {"t6", "Wikipedia",              "Encyclopedia",       "eng", "t6", "maxi", "2020-01-01", 100, "",  "Medicine Inc"},
+  );
+}
+
+TEST_F(LibraryTitleMatchOrderTest, nonQueryCriteriaOnlySelectBooksOfTheTiers)
+{
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medicine").lang("eng"),
+    {"t2", "Medicines of the world", "A very long description that makes this book much longer than the others",
+                                                           "eng", "t2", "maxi", "2020-01-01", 90},
+    {"t1", "Medicine basics",        "Introduction",       "eng", "t1", "maxi", "2020-01-01", 10},
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+    {"t4", "Cooking",                "Recipes",            "eng", "t4", "maxi", "2020-01-01", 60,  "medicine"},
+  );
+
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medicine").lang("fra"),
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+  );
+}
+
+TEST_F(LibraryTitleMatchOrderTest, excludedWordsAreExcludedFromBothTiers)
+{
+  // t1 matches "medicine" in its title, but has the excluded word in its
+  // description. Only the last word of a query is a prefix, so "medicine"
+  // doesn't match "Medicines" (t2) here.
+  EXPECT_SORTED_FILTER_RESULTS(kiwix::Filter().query("medicine -introduction"),
+    {"t5", "Medicine guide",         "Short",              "eng", "t5", "maxi", "2020-01-01", 5},
+    {"t3", "Health guide",           "All about medicine", "fra", "t3", "maxi", "2020-01-01", 99},
+    {"t4", "Cooking",                "Recipes",            "eng", "t4", "maxi", "2020-01-01", 60,  "medicine"},
+  );
+}

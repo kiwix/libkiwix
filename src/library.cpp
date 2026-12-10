@@ -60,6 +60,13 @@ uint32_t getPopularityOrDefault(const Book& book)
   return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
 }
 
+// Slots of the values stored in the book DB documents (used for sorting)
+enum BookDBValueSlot : Xapian::valueno
+{
+  POPULARITY_SLOT,
+  DATE_SLOT
+};
+
 bool booksReferToTheSameArchive(const Book& book1, const Book& book2)
 {
   return book1.isPathValid()
@@ -603,6 +610,10 @@ void Library::updateBookDB(const Book& book)
   const std::string idterm = "Q" + book.getId();
   doc.add_boolean_term(idterm);
 
+  doc.add_value(POPULARITY_SLOT, Xapian::sortable_serialise(getPopularityOrDefault(book)));
+  // Dates are in the YYYY-MM-DD format, so they can be compared as strings
+  doc.add_value(DATE_SLOT, book.getDate());
+
   doc.set_data(book.getId());
 
   m_bookDB->replace_document(idterm, doc);
@@ -617,7 +628,12 @@ bool willSelectEverything(const Xapian::Query& query)
 }
 
 
-Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter)
+// Words of the query that are not explicitly assigned to a field (with the
+// "field:" syntax) are searched in the title, description and (public) tags
+// of the books or, if defaultToTitlesOnly is true, only in their titles.
+// Words explicitly assigned to a field are not affected by this flag.
+Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter,
+                                              bool defaultToTitlesOnly = false)
 {
   if ( !filter.hasQuery() || filter.getQuery().empty() ) {
     // This is a thread-safe way to construct an equivalent of
@@ -647,7 +663,8 @@ Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter)
                    | Xapian::QueryParser::FLAG_LOVEHATE
                    | Xapian::QueryParser::FLAG_WILDCARD
                    | partialQueryFlag;
-  return queryParser.parse_query(normalizeText(filter.getQuery()), flags);
+  const std::string defaultPrefix = defaultToTitlesOnly ? "S" : "";
+  return queryParser.parse_query(normalizeText(filter.getQuery()), flags, defaultPrefix);
 }
 
 Xapian::Query nameQuery(const std::string& name)
@@ -773,8 +790,12 @@ Library::BookIdCollection getBookIdsFromMSet(const Xapian::MSet& results)
 
 } // unnamed namespace
 
-Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterResultOrder /*order*/) const
+Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterResultOrder order) const
 {
+  if ( order == FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY ) {
+    return sortedFilterViaBookDB(filter);
+  }
+
   const auto query = buildXapianQuery(filter);
 
   if ( willSelectEverything(query) )
@@ -784,6 +805,47 @@ Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterR
   Xapian::Enquire enquire(*m_bookDB);
   enquire.set_query(query);
   return getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
+}
+
+Library::BookIdCollection
+Library::sortedFilterViaBookDB(const Filter& filter) const
+{
+  // The books matching the free text query (if any) are split into tiers.
+  // Within a tier they are ordered by decreasing popularity, then newest
+  // first. The criteria other than the free text query only select books.
+  std::vector<Xapian::Query> tiers;
+  if ( filter.hasQuery() && !filter.getQuery().empty() ) {
+    const auto allMatches = buildXapianQueryFromFilterQuery(filter);
+    // 1st tier: the query matches the title of the book. The whole query
+    // must match too, else a word excluded with "-" would only be excluded
+    // from the titles.
+    const auto titleMatches = Xapian::Query(Xapian::Query::OP_AND,
+                                            allMatches,
+                                            buildXapianQueryFromFilterQuery(filter, /*defaultToTitlesOnly=*/true));
+    // 2nd tier: the other matches (description, tags, explicit fields)
+    const auto otherMatches = Xapian::Query(Xapian::Query::OP_AND_NOT,
+                                            allMatches,
+                                            titleMatches);
+    tiers.push_back(buildXapianQuery(filter, titleMatches));
+    tiers.push_back(buildXapianQuery(filter, otherMatches));
+  } else {
+    tiers.push_back(buildXapianQuery(filter));
+  }
+
+  Xapian::MultiValueKeyMaker popularityThenDate;
+  popularityThenDate.add_value(POPULARITY_SLOT, /*reverse=*/true);
+  popularityThenDate.add_value(DATE_SLOT, /*reverse=*/true);
+
+  BookIdCollection bookIds;
+  std::lock_guard<std::recursive_mutex> lock(m_mutex);
+  for ( const auto& tier : tiers ) {
+    Xapian::Enquire enquire(*m_bookDB);
+    enquire.set_query(tier);
+    enquire.set_sort_by_key(&popularityThenDate, false);
+    const auto ids = getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
+    bookIds.insert(bookIds.end(), ids.begin(), ids.end());
+  }
+  return bookIds;
 }
 
 Library::BookIdCollection Library::filter(const Filter& filter) const
