@@ -43,6 +43,25 @@ class OPDSDumper;
 class Library;
 
 enum supportedListSortBy { UNSORTED, TITLE, SIZE, DATE, CREATOR, PUBLISHER, POPULARITY };
+
+/**
+ * Order of the books returned by Library::filter()
+ */
+enum class FilterResultOrder {
+  /// No order is guaranteed
+  UNSPECIFIED,
+
+  /// Books whose title matches the free text query (Filter::query()) come
+  /// first, then the other books matching the query (description, tags,
+  /// explicit fields). Within each of these two tiers, books are ordered by
+  /// decreasing popularity, then newest first.
+  ///
+  /// Only the free text query is taken into account; the other criteria
+  /// only select books. Hence, without a free text query, all books are
+  /// in the same tier. Books with unknown popularity are treated as having
+  /// an average popularity (50).
+  TITLE_MATCHES_THEN_POPULARITY
+};
 enum supportedListMode {
   ALL = 0,
   LOCAL = 1,
@@ -450,6 +469,16 @@ class Library: public std::enable_shared_from_this<Library>
    */
   BookIdCollection filter(const Filter& filter) const;
 
+  /**
+   * Filter the library and return the ids of the kept books in the
+   * requested order.
+   *
+   * @param filter The filter to use.
+   * @param order The order of the returned books.
+   * @return The list of bookIds corresponding to the filter.
+   */
+  BookIdCollection filter(const Filter& filter, FilterResultOrder order) const;
+
 
   /**
    * Sort (in place) bookIds using the given arguments.
@@ -513,7 +542,8 @@ private: // types
 private: // functions
   AttributeCounts getBookAttributeCounts(BookStrPropMemFn p) const;
   std::vector<std::string> getBookPropValueSet(BookStrPropMemFn p) const;
-  BookIdCollection filterViaBookDB(const Filter& filter) const;
+  BookIdCollection filterViaBookDB(const Filter& filter, FilterResultOrder order) const;
+  BookIdCollection sortedFilterViaBookDB(const Filter& filter) const;
   std::string getBestFromBookCollection(BookIdCollection books, const Bookmark& bookmark, MigrationMode migrationMode) const;
   unsigned int getBookCount_not_protected(const bool localBooks, const bool remoteBooks) const;
   void updateBookDB(const Book& book);

@@ -52,6 +52,21 @@ std::string normalizeText(const std::string& text)
   return removeAccents(text);
 }
 
+// The popularity assumed (when sorting) for the books with unknown popularity
+constexpr uint32_t DEFAULT_POPULARITY = 50;
+
+uint32_t getPopularityOrDefault(const Book& book)
+{
+  return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
+}
+
+// Slots of the values stored in the book DB documents (used for sorting)
+enum BookDBValueSlot : Xapian::valueno
+{
+  POPULARITY_SLOT,
+  DATE_SLOT
+};
+
 bool booksReferToTheSameArchive(const Book& book1, const Book& book2)
 {
   return book1.isPathValid()
@@ -595,6 +610,10 @@ void Library::updateBookDB(const Book& book)
   const std::string idterm = "Q" + book.getId();
   doc.add_boolean_term(idterm);
 
+  doc.add_value(POPULARITY_SLOT, Xapian::sortable_serialise(getPopularityOrDefault(book)));
+  // Dates are in the YYYY-MM-DD format, so they can be compared as strings
+  doc.add_value(DATE_SLOT, book.getDate());
+
   doc.set_data(book.getId());
 
   m_bookDB->replace_document(idterm, doc);
@@ -609,7 +628,10 @@ bool willSelectEverything(const Xapian::Query& query)
 }
 
 
-Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter)
+// If defaultPrefix is not empty, the words of the query that are not
+// explicitly assigned to a field are searched in the field with that prefix
+Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter,
+                                              const std::string& defaultPrefix = "")
 {
   if ( !filter.hasQuery() || filter.getQuery().empty() ) {
     // This is a thread-safe way to construct an equivalent of
@@ -639,7 +661,7 @@ Xapian::Query buildXapianQueryFromFilterQuery(const Filter& filter)
                    | Xapian::QueryParser::FLAG_LOVEHATE
                    | Xapian::QueryParser::FLAG_WILDCARD
                    | partialQueryFlag;
-  return queryParser.parse_query(normalizeText(filter.getQuery()), flags);
+  return queryParser.parse_query(normalizeText(filter.getQuery()), flags, defaultPrefix);
 }
 
 Xapian::Query nameQuery(const std::string& name)
@@ -718,9 +740,9 @@ Xapian::Query tagsQuery(const Filter::Tags& acceptTags, const Filter::Tags& reje
   return q;
 }
 
-Xapian::Query buildXapianQuery(const Filter& filter)
+// Combines the given free text query with the other criteria of the filter
+Xapian::Query buildXapianQuery(const Filter& filter, Xapian::Query q)
 {
-  auto q = buildXapianQueryFromFilterQuery(filter);
   if ( filter.hasName() ) {
     q = Xapian::Query(Xapian::Query::OP_AND, q, nameQuery(filter.getName()));
   }
@@ -749,32 +771,89 @@ Xapian::Query buildXapianQuery(const Filter& filter)
   return q;
 }
 
+Xapian::Query buildXapianQuery(const Filter& filter)
+{
+  return buildXapianQuery(filter, buildXapianQueryFromFilterQuery(filter));
+}
+
+Library::BookIdCollection getBookIdsFromMSet(const Xapian::MSet& results)
+{
+  Library::BookIdCollection bookIds;
+  for ( auto it = results.begin(); it != results.end(); ++it ) {
+    bookIds.push_back(it.get_document().get_data());
+  }
+  return bookIds;
+}
+
 } // unnamed namespace
 
-Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
+Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterResultOrder order) const
 {
+  if ( order == FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY ) {
+    return sortedFilterViaBookDB(filter);
+  }
+
   const auto query = buildXapianQuery(filter);
 
   if ( willSelectEverything(query) )
     return getBooksIds();
 
-  BookIdCollection bookIds;
-
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   Xapian::Enquire enquire(*m_bookDB);
   enquire.set_query(query);
-  const auto results = enquire.get_mset(0, m_books.size());
-  for ( auto it = results.begin(); it != results.end(); ++it  ) {
-    bookIds.push_back(it.get_document().get_data());
+  return getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
+}
+
+Library::BookIdCollection
+Library::sortedFilterViaBookDB(const Filter& filter) const
+{
+  // The books matching the free text query (if any) are split into tiers.
+  // Within a tier they are ordered by decreasing popularity, then newest
+  // first. The criteria other than the free text query only select books.
+  std::vector<Xapian::Query> tiers;
+  if ( filter.hasQuery() && !filter.getQuery().empty() ) {
+    const auto allMatches = buildXapianQueryFromFilterQuery(filter);
+    // 1st tier: the query matches the title of the book. The whole query
+    // must match too, else a word excluded with "-" would only be excluded
+    // from the titles.
+    const auto titleMatches = Xapian::Query(Xapian::Query::OP_AND,
+                                            allMatches,
+                                            buildXapianQueryFromFilterQuery(filter, "S"));
+    // 2nd tier: the other matches (description, tags, explicit fields)
+    const auto otherMatches = Xapian::Query(Xapian::Query::OP_AND_NOT,
+                                            allMatches,
+                                            titleMatches);
+    tiers.push_back(buildXapianQuery(filter, titleMatches));
+    tiers.push_back(buildXapianQuery(filter, otherMatches));
+  } else {
+    tiers.push_back(buildXapianQuery(filter));
   }
 
+  Xapian::MultiValueKeyMaker popularityThenDate;
+  popularityThenDate.add_value(POPULARITY_SLOT, /*reverse=*/true);
+  popularityThenDate.add_value(DATE_SLOT, /*reverse=*/true);
+
+  BookIdCollection bookIds;
+  std::lock_guard<std::recursive_mutex> lock(m_mutex);
+  for ( const auto& tier : tiers ) {
+    Xapian::Enquire enquire(*m_bookDB);
+    enquire.set_query(tier);
+    enquire.set_sort_by_key(&popularityThenDate, false);
+    const auto ids = getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
+    bookIds.insert(bookIds.end(), ids.begin(), ids.end());
+  }
   return bookIds;
 }
 
 Library::BookIdCollection Library::filter(const Filter& filter) const
 {
+  return this->filter(filter, FilterResultOrder::UNSPECIFIED);
+}
+
+Library::BookIdCollection Library::filter(const Filter& filter, FilterResultOrder order) const
+{
   BookIdCollection result;
-  const auto preliminaryResult = filterViaBookDB(filter);
+  const auto preliminaryResult = filterViaBookDB(filter, order);
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   for(auto id : preliminaryResult) {
     if(filter.accept(m_books.at(id))) {
@@ -798,9 +877,6 @@ template<>
 struct KEY_TYPE<POPULARITY> {
   typedef uint32_t TYPE;
 };
-
-// The popularity assumed (when sorting) for the books with unknown popularity
-constexpr uint32_t DEFAULT_POPULARITY = 50;
 
 template<supportedListSortBy sort>
 class Comparator {
@@ -855,7 +931,7 @@ template<>
 unsigned Comparator<POPULARITY>::get_key(const std::string& id)
 {
   const auto& book = lib->getBookById(id);
-  return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
+  return getPopularityOrDefault(book);
 }
 
 void Library::sort(BookIdCollection& bookIds, supportedListSortBy sort, bool ascending) const
