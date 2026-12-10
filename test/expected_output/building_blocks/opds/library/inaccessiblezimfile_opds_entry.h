@@ -10,6 +10,7 @@ R"(  <entry>
     <language>cat</language>
     <name>catalog_of_all_catalogs</name>
     <flavour></flavour>
+    <kiwix:popularity>49</kiwix:popularity>
     <category>cats</category>
     <tags>unittest;_category:cats</tags>
     <articleCount>12107</articleCount>
