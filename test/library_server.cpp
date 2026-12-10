@@ -865,8 +865,8 @@ TEST_F(LibraryServerTest, noJS) {
             HTML_PREAMBLE
             FILTERS_HTML(" selected ")
             HOME_BODY_TEXT("2")
-            RAY_CHARLES_UNCTZ_BOOK_HTML
             RAY_CHARLES_BOOK_HTML
+            RAY_CHARLES_UNCTZ_BOOK_HTML
             FINAL_HTML_TEXT);
 
   // no_js_no_books
@@ -887,6 +887,32 @@ TEST_F(LibraryServerTest, noJS) {
   r = zfs1_->GET("/ROOT%23%3F/nojs/download/zimfile_raycharles");
   EXPECT_EQ(r->status, 200);
   EXPECT_EQ(r->body, RAY_CHARLES_DOWNLOAD);
+}
+
+TEST(NoJSLibraryPage, booksAreSortedByDecreasingPopularity) {
+  ZimFileServer server(8003, ZimFileServer::CATALOG_ONLY_MODE, "./test/lib_for_popularity_sort_test.opds");
+
+  const auto getBookTitles = [&server](const std::string& url) {
+    const auto r = server.GET(url.c_str());
+    EXPECT_EQ(r->status, 200);
+    std::vector<std::string> bookTitles;
+    const std::regex bookTitleRegex("<div id=\"book__title\">([^<]*)</div>");
+    for ( std::sregex_iterator it(r->body.begin(), r->body.end(), bookTitleRegex), end;
+          it != end;
+          ++it ) {
+      bookTitles.push_back((*it)[1]);
+    }
+    return bookTitles;
+  };
+
+  // Book B has no popularity, hence is considered as popular as Book D (50).
+  // Equally popular books of the same date are in the order of the library.
+  const std::vector<std::string> expectedTitles{
+    "Book C", "Book B", "Book D", "Book A", "Book E"
+  };
+  EXPECT_EQ(getBookTitles("/ROOT%23%3F/nojs"), expectedTitles);
+  // All books match this query by their title, so they are in the same tier
+  EXPECT_EQ(getBookTitles("/ROOT%23%3F/nojs?q=book"), expectedTitles);
 }
 
 TEST(NoJSDownloadLinks, eachAcquisitionLinkIsUsedAsIs) {
