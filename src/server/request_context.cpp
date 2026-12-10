@@ -147,6 +147,13 @@ std::string RequestContext::get_url() const {
        : fullUrl.substr(rootPrefixLength);
 }
 
+// URI-encoded root location (empty if the URL is outside of it)
+std::string RequestContext::get_root() const {
+  return rootPrefixLength < 0
+       ? ""
+       : urlEncode(fullUrl.substr(0, rootPrefixLength));
+}
+
 std::string RequestContext::get_url_part(int number) const {
   size_t start = 1;
   const std::string url = get_url();
