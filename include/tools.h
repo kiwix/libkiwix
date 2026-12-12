@@ -192,6 +192,18 @@ bool fileExists(const std::string& path);
  */
 bool fileReadable(const std::string& path);
 
+/** Checks if a directory can store files of 4 GiB or more.
+ *
+ * Some filesystems (e.g. FAT32) can't. This is checked by extending a temporary
+ * file to 4 GiB without writing its content.
+ *
+ * @param dirPath The path (utf8 encoded) of an existing directory.
+ * @return false if such files are not supported or if no file can be created
+ *         in the directory, true otherwise. A lack of free space gives true,
+ *         except on Windows where it can't be told apart from a size limit.
+ */
+bool canStoreLargeFiles(const std::string& dirPath);
+
 /** Provides mimetype from filename.
  *
  * This function provides mimetype from file-name.
