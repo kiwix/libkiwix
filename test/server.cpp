@@ -6,11 +6,16 @@
 #define SERVER_PORT 8001
 #include "server_testing_tools.h"
 
+#include "../src/tools/pathTools.h"
 #include "../src/tools/stringTools.h"
 
 #include "testing_tools.h"
 
 #include "../src/server/microhttpd_wrapper.h" // for MHD_VERSION
+
+#include <filesystem>
+#include <fstream>
+#include <map>
 
 using namespace kiwix::testing;
 
@@ -2159,6 +2164,162 @@ TEST_F(ServerTest, ValidByteRangeRequestsOfZeroSizedEntriesResultIn416Responses)
     EXPECT_EQ(416, p->status) << ctx;
     EXPECT_TRUE(p->body.empty()) << ctx;
     EXPECT_EQ("bytes */0", p->get_header_value("Content-Range")) << ctx;
+  }
+}
+
+namespace
+{
+
+template<typename T>
+void writeLittleEndian(std::ostream& out, T value)
+{
+  for ( size_t i = 0; i < sizeof(T); ++i ) {
+    out.put(char((uint64_t(value) >> (8 * i)) & 0xff));
+  }
+}
+
+// Creates a minimal ZIM file containing a single uncompressed item
+// "C/large.webm" of the given size. The content of the item is all zeros
+// except for the given markers (indexed by their offset in the item).
+// The file is written sparsely, so that on filesystems supporting sparse
+// files it occupies very little disk space and is created instantly.
+void createZimFileWithLargeItem(const std::string& path,
+                                uint64_t itemSize,
+                                const std::map<uint64_t, std::string>& markers)
+{
+  const uint64_t mimeListPos = 80;
+  const uint64_t pathPtrPos = 96;
+  const uint64_t titleIdxPos = 104;
+  const uint64_t clusterPtrPos = 112;
+  const uint64_t direntPos = 120;
+  const uint64_t clusterPos = 1024;
+  // cluster info byte + 2 blob offsets
+  const uint64_t itemDataPos = clusterPos + 1 + 2 * sizeof(uint64_t);
+  const uint64_t checksumPos = itemDataPos + itemSize;
+
+  std::ofstream out(path, std::ios::binary);
+
+  // Header
+  writeLittleEndian<uint32_t>(out, 72173914); // magic number
+  writeLittleEndian<uint16_t>(out, 6);        // major version
+  writeLittleEndian<uint16_t>(out, 1);        // minor version
+  out.write("large-item-zim-0", 16);          // uuid
+  writeLittleEndian<uint32_t>(out, 1);        // entry count
+  writeLittleEndian<uint32_t>(out, 1);        // cluster count
+  writeLittleEndian<uint64_t>(out, pathPtrPos);
+  writeLittleEndian<uint64_t>(out, titleIdxPos);
+  writeLittleEndian<uint64_t>(out, clusterPtrPos);
+  writeLittleEndian<uint64_t>(out, mimeListPos);
+  writeLittleEndian<uint32_t>(out, 0xffffffff); // no main page
+  writeLittleEndian<uint32_t>(out, 0xffffffff); // no layout page
+  writeLittleEndian<uint64_t>(out, checksumPos);
+
+  // MIME-type list
+  out.write("video/webm\0\0", 12);
+
+  out.seekp(pathPtrPos);
+  writeLittleEndian<uint64_t>(out, direntPos);
+
+  out.seekp(titleIdxPos);
+  writeLittleEndian<uint32_t>(out, 0);
+
+  out.seekp(clusterPtrPos);
+  writeLittleEndian<uint64_t>(out, clusterPos);
+
+  // Dirent
+  out.seekp(direntPos);
+  writeLittleEndian<uint16_t>(out, 0); // MIME-type index
+  writeLittleEndian<uint8_t>(out, 0);  // parameter length
+  out.put('C');                        // namespace
+  writeLittleEndian<uint32_t>(out, 0); // revision
+  writeLittleEndian<uint32_t>(out, 0); // cluster number
+  writeLittleEndian<uint32_t>(out, 0); // blob number
+  out.write("large.webm\0", 11);       // path
+  out.put('\0');                       // title (same as path)
+
+  // Uncompressed cluster with 64-bit blob offsets
+  out.seekp(clusterPos);
+  writeLittleEndian<uint8_t>(out, 0x11);
+  writeLittleEndian<uint64_t>(out, 2 * sizeof(uint64_t));
+  writeLittleEndian<uint64_t>(out, 2 * sizeof(uint64_t) + itemSize);
+
+  for ( const auto& marker : markers ) {
+    out.seekp(itemDataPos + marker.first);
+    out.write(marker.second.data(), marker.second.size());
+  }
+
+  // The checksum isn't verified when the ZIM file is opened
+  out.seekp(checksumPos);
+  out.write(std::string(16, '\0').data(), 16);
+}
+
+} // unnamed namespace
+
+class ServerTestWithLargeItem : public ::testing::Test
+{
+protected:
+  static constexpr uint64_t ITEM_SIZE = 5000000000ULL;
+
+  const std::map<uint64_t, std::string> MARKERS {
+    { 2500000000ULL,      "beyond 2GB......" },
+    { 4500000000ULL,      "beyond 4GB......" },
+    { ITEM_SIZE - 16,     "end of the item." },
+  };
+
+  std::string tmpDirPath;
+  std::unique_ptr<ZimFileServer> zfs_;
+
+  void SetUp() override {
+    tmpDirPath = makeTmpDirectory();
+    const std::string zimPath = tmpDirPath + "/large_item.zim";
+    createZimFileWithLargeItem(zimPath, ITEM_SIZE, MARKERS);
+    const ZimFileServer::FilePathCollection zimPaths{zimPath};
+    zfs_.reset(new ZimFileServer(SERVER_PORT, ZimFileServer::DEFAULT_OPTIONS, zimPaths));
+  }
+
+  void TearDown() override {
+    zfs_.reset();
+    std::filesystem::remove_all(tmpDirPath);
+  }
+};
+
+TEST_F(ServerTestWithLargeItem, ByteRangesBeyond2GB)
+{
+  const char url[] = "/ROOT%23%3F/content/large_item/large.webm";
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=2500000000-2500000015"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 2500000000-2500000015/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("beyond 2GB......", p->body);
+  }
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=2499999996-2500000005"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 2499999996-2500000005/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ(std::string(4, '\0') + "beyond", p->body);
+  }
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=4500000000-4500000015"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 4500000000-4500000015/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("beyond 4GB......", p->body);
+  }
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=-16"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 4999999984-4999999999/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("end of the item.", p->body);
+  }
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=4999999990-"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 4999999990-4999999999/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ(" the item.", p->body);
   }
 }
 
