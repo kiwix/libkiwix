@@ -557,6 +557,15 @@ struct RunningResponse {
    {}
 };
 
+ItemChunk getItemChunk(zim::size_type itemSize,
+                       int rangeStart,
+                       uint64_t pos,
+                       size_t maxChunkSize)
+{
+  const size_t size = std::min<size_t>(maxChunkSize, itemSize - pos - rangeStart);
+  return ItemChunk{rangeStart + pos, size};
+}
+
 static ssize_t callback_reader_from_item(void* cls,
                                   uint64_t pos,
                                   char* buf,
@@ -564,17 +573,18 @@ static ssize_t callback_reader_from_item(void* cls,
 {
   RunningResponse* response = static_cast<RunningResponse*>(cls);
 
-  size_t max_size_to_set = std::min<size_t>(
-    max,
-    response->item.getSize() - pos - response->range_start);
+  const ItemChunk chunk = getItemChunk(response->item.getSize(),
+                                      response->range_start,
+                                      pos,
+                                      max);
 
-  if (max_size_to_set <= 0) {
+  if (chunk.size == 0) {
     return MHD_CONTENT_READER_END_WITH_ERROR;
   }
 
-  zim::Blob blob = response->item.getData(response->range_start+pos, max_size_to_set);
-  memcpy(buf, blob.data(), max_size_to_set);
-  return max_size_to_set;
+  zim::Blob blob = response->item.getData(chunk.offset, chunk.size);
+  memcpy(buf, blob.data(), chunk.size);
+  return chunk.size;
 }
 
 static void callback_free_response(void* cls)

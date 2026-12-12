@@ -300,4 +300,27 @@ TEST(ETag, matchMalformedOrInvalid) {
   EXPECT_FALSE(bool(ETag::match(R"("custom-id/ZZ")", "custom-id")));
 }
 
+TEST(ItemChunk, wholeItem) {
+  const auto c = getItemChunk(/*itemSize=*/20077, /*rangeStart=*/0, /*pos=*/0, /*maxChunkSize=*/16384);
+  EXPECT_EQ(0U, c.offset);
+  EXPECT_EQ(16384U, c.size);
 
+  const auto c2 = getItemChunk(20077, 0, 16384, 16384);
+  EXPECT_EQ(16384U, c2.offset);
+  EXPECT_EQ(3693U, c2.size);
+}
+
+TEST(ItemChunk, partialContent) {
+  const auto c = getItemChunk(20077, 123, 0, 16384);
+  EXPECT_EQ(123U, c.offset);
+  EXPECT_EQ(16384U, c.size);
+
+  const auto c2 = getItemChunk(20077, 123, 16384, 16384);
+  EXPECT_EQ(16507U, c2.offset);
+  EXPECT_EQ(3570U, c2.size);
+}
+
+TEST(ItemChunk, endOfItem) {
+  EXPECT_EQ(1U, getItemChunk(20077, 20000, 76, 16384).size);
+  EXPECT_EQ(0U, getItemChunk(20077, 20000, 77, 16384).size);
+}
