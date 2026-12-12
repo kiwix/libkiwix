@@ -55,6 +55,7 @@
 #endif
 
 #include <fcntl.h>
+#include <errno.h>
 
 #include <stdlib.h>
 
@@ -317,6 +318,46 @@ bool kiwix::fileReadable(const std::string& path)
   return (_waccess_s(Utf8ToWide(path).c_str(), 4) == 0);
 #else
   return (access(path.c_str(), R_OK) == 0);
+#endif
+}
+
+bool kiwix::canStoreLargeFiles(const std::string& dirPath)
+{
+#ifdef _WIN32
+  wchar_t path[MAX_PATH];
+  if (GetTempFileNameW(Utf8ToWide(dirPath).c_str(), L"kiwix", 0, path) == 0) {
+    return false;
+  }
+  HANDLE file = CreateFileW(path, GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                            NULL, OPEN_EXISTING, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+  if (file == INVALID_HANDLE_VALUE) {
+    DeleteFileW(path);
+    return false;
+  }
+
+  // FAT32 reports ERROR_DISK_FULL for a too large size, so (unlike below) it
+  // can't be told apart from a lack of free space.
+  LARGE_INTEGER size;
+  size.QuadPart = 1LL << 32;
+  const bool supported = SetFilePointerEx(file, size, NULL, FILE_BEGIN)
+                         && SetEndOfFile(file);
+  CloseHandle(file);
+  return supported;
+#else
+  std::string path = appendToDirectory(dirPath, "kiwix_XXXXXX");
+  const int fd = mkstemp(&path[0]);
+  if (fd == -1) {
+    return false;
+  }
+  // Unlinked while still open, so that it can't be left behind.
+  unlink(path.c_str());
+
+  // The size limit is checked before the free space, so ENOSPC means that
+  // the size itself is supported.
+  const bool supported = ftruncate(fd, off_t(1) << 32) == 0 || errno == ENOSPC;
+  close(fd);
+  return supported;
 #endif
 }
 

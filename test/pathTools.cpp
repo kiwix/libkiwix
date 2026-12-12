@@ -20,6 +20,7 @@
 #include "gtest/gtest.h"
 #include <string>
 #include <vector>
+#include <filesystem>
 #ifndef _WIN32
 # include <unistd.h>
 # include <fcntl.h>
@@ -206,6 +207,15 @@ TEST(pathTools, fileReadable)
     }
   }
 #endif
+}
+
+TEST(pathTools, canStoreLargeFiles)
+{
+  const std::string dir = makeTmpDirectory();
+  EXPECT_TRUE(kiwix::canStoreLargeFiles(dir));
+  EXPECT_TRUE(std::filesystem::is_empty(dir));
+  std::filesystem::remove(dir);
+  EXPECT_FALSE(kiwix::canStoreLargeFiles(dir));
 }
 
 TEST(pathTools, goUp)
