@@ -1518,3 +1518,239 @@ TEST(LibraryOpdsExportTest, allInOne)
 }
 
 };
+
+namespace
+{
+
+typedef kiwix::Library::BookIdCollection BookIdCollection;
+
+kiwix::Book makeBook(const std::string& id,
+                     const std::string& title,
+                     const std::string& description,
+                     const std::string& lang,
+                     const std::string& name,
+                     const std::string& flavour,
+                     const std::string& date,
+                     int popularity /* -1 means unknown */)
+{
+  kiwix::Book book;
+  book.setId(id);
+  book.setTitle(title);
+  book.setDescription(description);
+  book.setLanguage(lang);
+  book.setName(name);
+  book.setFlavour(flavour);
+  book.setDate(date);
+  if ( popularity >= 0 ) {
+    book.setPopularity(popularity);
+  }
+  return book;
+}
+
+std::shared_ptr<kiwix::Library> createLibraryForFilterOrderTests()
+{
+  auto lib = kiwix::Library::create();
+  //                    id   title    description  lang   name           flavour  date          popularity
+  lib->addBook(makeBook("z1", "Zebra", "Zebra facts", "eng", "zebra_z1",    "maxi",  "2020-01-01", 10));
+  lib->addBook(makeBook("z2", "Zebra", "Lion facts",  "eng", "zebra_z2",    "maxi",  "2020-01-01", 90));
+  lib->addBook(makeBook("z3", "Zebra", "Lion facts",  "eng", "zebra_z3",    "nopic", "2020-01-01", -1));
+  lib->addBook(makeBook("z4", "Zebra", "Lion facts",  "eng", "zebra_z4",    "maxi",  "2020-01-01", 70));
+  lib->addBook(makeBook("z5", "Zebra", "Lion facts",  "fra", "zebra_z5",    "maxi",  "2020-01-01", 100));
+
+  lib->addBook(makeBook("w1", "Wikipedia",
+                        "The free encyclopedia that anyone can edit, with many many many articles",
+                                                    "eng", "wikipedia",   "maxi",  "2020-01-01", 80));
+  lib->addBook(makeBook("w2", "Wiki",  "Short",       "eng", "wiki",        "maxi",  "2020-01-01", 20));
+
+  // Releases of the same title
+  lib->addBook(makeBook("r1", "Rose",  "Flowers",     "eng", "rose",        "maxi",  "2023-01-01", -1));
+  lib->addBook(makeBook("r2", "Rose",  "Flowers",     "eng", "rose",        "nopic", "2025-01-01", -1));
+  lib->addBook(makeBook("r3", "Rose",  "Flowers",     "eng", "rose",        "maxi",  "2024-01-01", -1));
+  return lib;
+}
+
+BookIdCollection sortedFilter(const kiwix::Library& lib, const kiwix::Filter& f)
+{
+  return lib.filter(f, kiwix::FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY);
+}
+
+} // unnamed namespace
+
+TEST(LibraryFilterOrderTest, withoutCriteriaMostPopularFirstThenNewest)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  // Unknown popularity counts as 50
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter()),
+            BookIdCollection({"z5", "z2", "w1", "z4",
+                              "r2", "r3", "r1", "z3", // popularity 50
+                              "w2", "z1"}));
+}
+
+TEST(LibraryFilterOrderTest, nonQueryCriteriaDontAffectTheOrder)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().lang("eng")),
+            BookIdCollection({"z2", "w1", "z4", "r2", "r3", "r1", "z3", "w2", "z1"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().lang("eng").flavour("maxi")),
+            BookIdCollection({"z2", "w1", "z4", "r3", "r1", "w2", "z1"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().name("wiki")),
+            BookIdCollection({"w2"}));
+}
+
+TEST(LibraryFilterOrderTest, withQueryTitleMatchesAreOrderedByPopularity)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  // The query word is in the title of all these books, so they are ordered
+  // by popularity only (z1 has the query word also in its description, but
+  // this doesn't move it up)
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("zebra")),
+            BookIdCollection({"z5", "z2", "z4", "z3", "z1"}));
+}
+
+TEST(LibraryFilterOrderTest, nonQueryCriteriaDontAffectTheOrderOfQueryResults)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("zebra").lang("eng")),
+            BookIdCollection({"z2", "z4", "z3", "z1"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("zebra").flavour("maxi")),
+            BookIdCollection({"z5", "z2", "z4", "z1"}));
+}
+
+TEST(LibraryFilterOrderTest, fieldSyntaxInQuery)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  // A field of the query is part of the query: it selects books like any
+  // other word of the query.
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("zebra flavour:maxi")),
+            BookIdCollection({"z5", "z2", "z4", "z1"}));
+}
+
+namespace
+{
+
+std::shared_ptr<kiwix::Library> createLibraryForTitleMatchTests()
+{
+  auto lib = kiwix::Library::create();
+  //                    id   title                      description              lang   name   flavour  date          popularity
+  lib->addBook(makeBook("t1", "Medicine basics",        "Introduction",          "eng", "t1",  "maxi",  "2020-01-01", 10));
+  lib->addBook(makeBook("t2", "Medicines of the world", "A very long description that makes this book much longer than the others",
+                                                                                   "eng", "t2",  "maxi",  "2020-01-01", 90));
+  lib->addBook(makeBook("t3", "Health guide",           "All about medicine",    "fra", "t3",  "maxi",  "2020-01-01", 99));
+  lib->addBook(makeBook("t4", "Cooking",                "Recipes",               "eng", "t4",  "maxi",  "2020-01-01", 60));
+  lib->addBook(makeBook("t5", "Medicine guide",         "Short",                 "eng", "t5",  "maxi",  "2020-01-01", 5));
+  lib->addBook(makeBook("t6", "Wikipedia",              "Encyclopedia",          "eng", "t6",  "maxi",  "2020-01-01", 100));
+  // t4 is about medicine only by its tags, t6 only by its publisher
+  auto t4 = lib->getBookById("t4");
+  t4.setTags("medicine");
+  lib->addBook(t4);
+  auto t6 = lib->getBookById("t6");
+  t6.setPublisher("Medicine Inc");
+  lib->addBook(t6);
+  return lib;
+}
+
+} // unnamed namespace
+
+TEST(LibraryFilterOrderTest, titleMatchesComeBeforeOtherMatches)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  // t2 and t1 have the word in their title (t2 as a longer word, but it is
+  // a prefix match), t3 in its description, t4 in its tags. The popularity
+  // (t3: 99, t2: 90, t4: 60, t1: 10) only orders the books of the same tier.
+  // t5 has the word in its title too, but its other word is missing.
+  // t6 is not matched: its publisher is not searched without a field name.
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medicine")),
+            BookIdCollection({"t2", "t1", "t5", "t3", "t4"}));
+}
+
+TEST(LibraryFilterOrderTest, titleMatchesAreOrderedByPopularityNotByLength)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  // t2 has by far the longest description, which would lower its BM25 score,
+  // yet it comes before t1 and t5 because it is more popular.
+  const auto result = sortedFilter(*lib, kiwix::Filter().query("medicine"));
+  EXPECT_EQ(BookIdCollection(result.begin(), result.begin() + 3),
+            BookIdCollection({"t2", "t1", "t5"}));
+}
+
+TEST(LibraryFilterOrderTest, titleMatchIsAPrefixMatch)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medic")),
+            BookIdCollection({"t2", "t1", "t5", "t3", "t4"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medic", /*partial=*/false)),
+            BookIdCollection());
+}
+
+TEST(LibraryFilterOrderTest, allWordsMustBeInTheTitleForATitleMatch)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  // t5 matches both words in the title. t3 has "guide" in the title but
+  // "medicine" only in the description, so it is in the 2nd tier.
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medicine guide")),
+            BookIdCollection({"t5", "t3"}));
+}
+
+TEST(LibraryFilterOrderTest, explicitFieldsOfTheQueryAreNotAffectedByTheTitleTier)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("description:medicine")),
+            BookIdCollection({"t3"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("title:medicine")),
+            BookIdCollection({"t2", "t1", "t5"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("publisher:medicine")),
+            BookIdCollection({"t6"}));
+}
+
+TEST(LibraryFilterOrderTest, nonQueryCriteriaOnlySelectBooksOfTheTiers)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medicine").lang("eng")),
+            BookIdCollection({"t2", "t1", "t5", "t4"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medicine").lang("fra")),
+            BookIdCollection({"t3"}));
+}
+
+TEST(LibraryFilterOrderTest, excludedWordsAreExcludedFromBothTiers)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  // t1 matches "medicine" in its title, but has the excluded word in its
+  // description. Only the last word of a query is a prefix, so "medicine"
+  // doesn't match "Medicines" (t2) here.
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().query("medicine -introduction")),
+            BookIdCollection({"t5", "t3", "t4"}));
+}
+
+TEST(LibraryFilterOrderTest, noBookIsListedTwice)
+{
+  const auto lib = createLibraryForTitleMatchTests();
+  for ( const char* q : { "medicine", "medic", "medicine guide", "guide", "m*" } ) {
+    auto ids = sortedFilter(*lib, kiwix::Filter().query(q));
+    std::sort(ids.begin(), ids.end());
+    EXPECT_EQ(std::adjacent_find(ids.begin(), ids.end()), ids.end()) << q;
+  }
+}
+
+TEST(LibraryFilterOrderTest, releasesOfTheSameTitleNewestFirst)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().name("rose")),
+            BookIdCollection({"r2", "r3", "r1"}));
+  EXPECT_EQ(sortedFilter(*lib, kiwix::Filter().name("rose").flavour("maxi")),
+            BookIdCollection({"r3", "r1"}));
+}
+
+TEST(LibraryFilterOrderTest, unsortedFilterIsUnchanged)
+{
+  const auto lib = createLibraryForFilterOrderTests();
+  for ( const auto& f : { kiwix::Filter(),
+                          kiwix::Filter().lang("eng"),
+                          kiwix::Filter().query("zebra"),
+                          kiwix::Filter().name("rose") } ) {
+    auto sorted = sortedFilter(*lib, f);
+    auto unsorted = lib->filter(f);
+    std::sort(sorted.begin(), sorted.end());
+    std::sort(unsorted.begin(), unsorted.end());
+    EXPECT_EQ(sorted, unsorted);
+  }
+}
