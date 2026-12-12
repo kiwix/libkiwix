@@ -200,6 +200,22 @@ class ItemResponse : public Response {
     std::string m_mimeType;
 };
 
+// The part of an item to be sent as the next chunk of an ItemResponse
+struct ItemChunk
+{
+  zim::offset_type offset;
+  size_t size;
+};
+
+// Returns the part of an item of size itemSize to be sent when the next
+// maxChunkSize bytes, starting at position pos in the response body, are
+// requested. The response body starts at offset rangeStart in the item.
+// A chunk of size 0 means that the item has no data at that position.
+ItemChunk getItemChunk(zim::size_type itemSize,
+                       int rangeStart,
+                       uint64_t pos,
+                       size_t maxChunkSize);
+
 struct BlockExternalLinkResponse : ContentResponseBlueprint
 {
   BlockExternalLinkResponse(const RequestContext& request,
