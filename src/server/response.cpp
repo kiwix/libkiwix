@@ -548,22 +548,29 @@ static MHD_Result print_key_value (void *cls, enum MHD_ValueKind kind,
 
 struct RunningResponse {
    zim::Item item;
-   int range_start;
+   zim::offset_type range_start;
 
    RunningResponse(zim::Item item,
-                   int range_start) :
+                   zim::offset_type range_start) :
      item(item),
      range_start(range_start)
    {}
 };
 
 ItemChunk getItemChunk(zim::size_type itemSize,
-                       int rangeStart,
+                       zim::offset_type rangeStart,
                        uint64_t pos,
                        size_t maxChunkSize)
 {
-  const size_t size = std::min<size_t>(maxChunkSize, itemSize - pos - rangeStart);
-  return ItemChunk{rangeStart + pos, size};
+  const zim::offset_type chunkStart = rangeStart + pos;
+  if (chunkStart >= itemSize) {
+    return ItemChunk{chunkStart, 0};
+  }
+
+  // The minimum is computed with 64-bit values so that on 32-bit platforms
+  // the remaining size is not truncated
+  const size_t size = std::min<zim::size_type>(maxChunkSize, itemSize - chunkStart);
+  return ItemChunk{chunkStart, size};
 }
 
 static ssize_t callback_reader_from_item(void* cls,

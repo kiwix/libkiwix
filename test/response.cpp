@@ -324,3 +324,36 @@ TEST(ItemChunk, endOfItem) {
   EXPECT_EQ(1U, getItemChunk(20077, 20000, 76, 16384).size);
   EXPECT_EQ(0U, getItemChunk(20077, 20000, 77, 16384).size);
 }
+
+TEST(ItemChunk, rangeStartingBeyond2GB) {
+  // Range: bytes=2500000000-2500000015 of a 3GB item
+  const auto c = getItemChunk(3000000000ULL, 2500000000ULL, 0, 16);
+  EXPECT_EQ(2500000000ULL, c.offset);
+  EXPECT_EQ(16U, c.size);
+
+  const auto c2 = getItemChunk(3000000000ULL, 2500000000ULL, 499999990ULL, 16384);
+  EXPECT_EQ(2999999990ULL, c2.offset);
+  EXPECT_EQ(10U, c2.size);
+
+  EXPECT_EQ(0U, getItemChunk(3000000000ULL, 2500000000ULL, 500000000ULL, 16384).size);
+}
+
+TEST(ItemChunk, rangeStartingBeyond4GB) {
+  const auto c = getItemChunk(5000000000ULL, 4500000000ULL, 1000, 16384);
+  EXPECT_EQ(4500001000ULL, c.offset);
+  EXPECT_EQ(16384U, c.size);
+}
+
+TEST(ItemChunk, remainingSizeNotFittingIn32Bits) {
+  // On 32-bit platforms, the remaining size must not be truncated to 32 bits
+  // before being compared to maxChunkSize
+  const uint64_t _4GB = 1ULL << 32;
+  EXPECT_EQ(16384U, getItemChunk(_4GB, 0, 0, 16384).size);
+  EXPECT_EQ(16384U, getItemChunk(_4GB + 100, 0, 0, 16384).size);
+  EXPECT_EQ(16384U, getItemChunk(2 * _4GB, _4GB, 0, 16384).size);
+}
+
+TEST(ItemChunk, positionBeyondTheEndOfTheItem) {
+  EXPECT_EQ(0U, getItemChunk(20077, 20000, 1000, 16384).size);
+  EXPECT_EQ(0U, getItemChunk(3000000000ULL, 2500000000ULL, 600000000ULL, 16384).size);
+}

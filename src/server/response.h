@@ -212,7 +212,7 @@ struct ItemChunk
 // requested. The response body starts at offset rangeStart in the item.
 // A chunk of size 0 means that the item has no data at that position.
 ItemChunk getItemChunk(zim::size_type itemSize,
-                       int rangeStart,
+                       zim::offset_type rangeStart,
                        uint64_t pos,
                        size_t maxChunkSize);
 
