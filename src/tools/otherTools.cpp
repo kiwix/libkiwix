@@ -23,6 +23,7 @@
 #include "book.h"
 
 
+#include <ctime>
 #include <iomanip>
 
 #ifdef _WIN32
@@ -293,17 +294,27 @@ bool kiwix::convertStrToBool(const std::string& value)
 
 std::string kiwix::gen_date_str()
 {
-  auto now = std::time(0);
-  auto tm = std::localtime(&now);
+  // Callers append this value to OPDS <updated>, which is a UTC timestamp
+  // (the trailing Z). localtime() would label the machine's zone as Zulu.
+  const std::time_t now = std::time(nullptr);
+  std::tm tm{};
+#ifdef _WIN32
+  if (gmtime_s(&tm, &now) != 0) {
+    return "";
+  }
+#else
+  if (gmtime_r(&now, &tm) == nullptr) {
+    return "";
+  }
+#endif
 
   std::stringstream is;
-  is << std::setw(2) << std::setfill('0')
-     << 1900+tm->tm_year << "-"
-     << std::setw(2) << std::setfill('0') << tm->tm_mon+1 << "-"
-     << std::setw(2) << std::setfill('0') << tm->tm_mday << "T"
-     << std::setw(2) << std::setfill('0') << tm->tm_hour << ":"
-     << std::setw(2) << std::setfill('0') << tm->tm_min << ":"
-     << std::setw(2) << std::setfill('0') << tm->tm_sec << "Z";
+  is << std::setw(2) << std::setfill('0') << 1900 + tm.tm_year << "-"
+     << std::setw(2) << std::setfill('0') << tm.tm_mon + 1 << "-"
+     << std::setw(2) << std::setfill('0') << tm.tm_mday << "T" << std::setw(2)
+     << std::setfill('0') << tm.tm_hour << ":" << std::setw(2)
+     << std::setfill('0') << tm.tm_min << ":" << std::setw(2)
+     << std::setfill('0') << tm.tm_sec << "Z";
   return is.str();
 }
 
