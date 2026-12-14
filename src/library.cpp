@@ -718,9 +718,9 @@ Xapian::Query tagsQuery(const Filter::Tags& acceptTags, const Filter::Tags& reje
   return q;
 }
 
-Xapian::Query buildXapianQuery(const Filter& filter)
+// Combines the given free text query with the other criteria of the filter
+Xapian::Query buildXapianQuery(const Filter& filter, Xapian::Query q)
 {
-  auto q = buildXapianQueryFromFilterQuery(filter);
   if ( filter.hasName() ) {
     q = Xapian::Query(Xapian::Query::OP_AND, q, nameQuery(filter.getName()));
   }
@@ -747,6 +747,11 @@ Xapian::Query buildXapianQuery(const Filter& filter)
     q = Xapian::Query(Xapian::Query::OP_AND, q, tq);;
   }
   return q;
+}
+
+Xapian::Query buildXapianQuery(const Filter& filter)
+{
+  return buildXapianQuery(filter, buildXapianQueryFromFilterQuery(filter));
 }
 
 Library::BookIdCollection getBookIdsFromMSet(const Xapian::MSet& results)
