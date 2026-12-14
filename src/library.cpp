@@ -52,6 +52,14 @@ std::string normalizeText(const std::string& text)
   return removeAccents(text);
 }
 
+// The popularity assumed (when sorting) for the books with unknown popularity
+constexpr uint32_t DEFAULT_POPULARITY = 50;
+
+uint32_t getPopularityOrDefault(const Book& book)
+{
+  return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
+}
+
 bool booksReferToTheSameArchive(const Book& book1, const Book& book2)
 {
   return book1.isPathValid()
@@ -806,9 +814,6 @@ struct KEY_TYPE<POPULARITY> {
   typedef uint32_t TYPE;
 };
 
-// The popularity assumed (when sorting) for the books with unknown popularity
-constexpr uint32_t DEFAULT_POPULARITY = 50;
-
 template<supportedListSortBy sort>
 class Comparator {
   private:
@@ -862,7 +867,7 @@ template<>
 unsigned Comparator<POPULARITY>::get_key(const std::string& id)
 {
   const auto& book = lib->getBookById(id);
-  return book.hasPopularity() ? book.getPopularity() : DEFAULT_POPULARITY;
+  return getPopularityOrDefault(book);
 }
 
 void Library::sort(BookIdCollection& bookIds, supportedListSortBy sort, bool ascending) const
