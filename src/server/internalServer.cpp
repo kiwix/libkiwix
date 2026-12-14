@@ -1416,7 +1416,7 @@ std::unique_ptr<Response> InternalServer::handle_raw(const RequestContext& reque
   //   5      +     1  +   1   = 7
   const size_t prefixLen = bookName.size() + kind.size() + 7;
   const std::string url = request.get_url();
-  if (url.size() < prefixLen) {
+  if (url.size() <= prefixLen) {
     return UrlNotFoundResponse(request);
   }
   auto itemPath = url.substr(prefixLen);

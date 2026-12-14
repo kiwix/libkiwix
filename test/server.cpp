@@ -1858,6 +1858,8 @@ TEST_F(ServerTest, RawEntry)
   const auto etag = p->get_header_value("ETag");
   p = zfs1_->GET("/ROOT%23%3F/raw/zimfile/meta", {{"If-None-Match", etag}});
   EXPECT_EQ(404, p->status);
+  p = zfs1_->GET("/ROOT%23%3F/raw/zimfile/meta/", {{"If-None-Match", etag}});
+  EXPECT_EQ(404, p->status);
 
   p = zfs1_->GET("/ROOT%23%3F/raw/zimfile/meta/Creator");
   EXPECT_EQ(200, p->status);
