@@ -749,6 +749,15 @@ Xapian::Query buildXapianQuery(const Filter& filter)
   return q;
 }
 
+Library::BookIdCollection getBookIdsFromMSet(const Xapian::MSet& results)
+{
+  Library::BookIdCollection bookIds;
+  for ( auto it = results.begin(); it != results.end(); ++it ) {
+    bookIds.push_back(it.get_document().get_data());
+  }
+  return bookIds;
+}
+
 } // unnamed namespace
 
 Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
@@ -758,17 +767,10 @@ Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
   if ( willSelectEverything(query) )
     return getBooksIds();
 
-  BookIdCollection bookIds;
-
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   Xapian::Enquire enquire(*m_bookDB);
   enquire.set_query(query);
-  const auto results = enquire.get_mset(0, m_books.size());
-  for ( auto it = results.begin(); it != results.end(); ++it  ) {
-    bookIds.push_back(it.get_document().get_data());
-  }
-
-  return bookIds;
+  return getBookIdsFromMSet(enquire.get_mset(0, m_books.size()));
 }
 
 Library::BookIdCollection Library::filter(const Filter& filter) const
