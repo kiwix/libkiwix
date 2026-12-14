@@ -50,6 +50,15 @@ TEST(HTMLDumper, humanFriendlyCategoryTitles)
           type="application/x-zim"
           href="http://example.com/book2.zim" length="1024" />
   </entry>
+  <entry>
+    <id>urn:uuid:book3-id</id>
+    <title>Third Book</title>
+    <language>fra</language>
+    <category>école_du_nord</category>
+    <link rel="http://opds-spec.org/acquisition/open-access"
+          type="application/x-zim"
+          href="http://example.com/book3.zim" length="1024" />
+  </entry>
 </feed>
 )";
 
@@ -70,6 +79,12 @@ TEST(HTMLDumper, humanFriendlyCategoryTitles)
   EXPECT_TRUE(kiwix::contains(
     html,
     "<option value=\"open source\">Open source</option>"
+  ));
+  // A title starting with a non-ASCII byte must not be passed to toupper()
+  // as a negative char; its leading UTF-8 bytes are kept unchanged.
+  EXPECT_TRUE(kiwix::contains(
+    html,
+    "<option value=\"école_du_nord\">école du nord</option>"
   ));
 }
 
