@@ -43,6 +43,14 @@ class OPDSDumper;
 class Library;
 
 enum supportedListSortBy { UNSORTED, TITLE, SIZE, DATE, CREATOR, PUBLISHER, POPULARITY };
+
+/**
+ * Order of the books returned by Library::filter()
+ */
+enum class FilterResultOrder {
+  /// No order is guaranteed
+  UNSPECIFIED
+};
 enum supportedListMode {
   ALL = 0,
   LOCAL = 1,
@@ -450,6 +458,16 @@ class Library: public std::enable_shared_from_this<Library>
    */
   BookIdCollection filter(const Filter& filter) const;
 
+  /**
+   * Filter the library and return the ids of the kept books in the
+   * requested order.
+   *
+   * @param filter The filter to use.
+   * @param order The order of the returned books.
+   * @return The list of bookIds corresponding to the filter.
+   */
+  BookIdCollection filter(const Filter& filter, FilterResultOrder order) const;
+
 
   /**
    * Sort (in place) bookIds using the given arguments.
@@ -513,7 +531,7 @@ private: // types
 private: // functions
   AttributeCounts getBookAttributeCounts(BookStrPropMemFn p) const;
   std::vector<std::string> getBookPropValueSet(BookStrPropMemFn p) const;
-  BookIdCollection filterViaBookDB(const Filter& filter) const;
+  BookIdCollection filterViaBookDB(const Filter& filter, FilterResultOrder order) const;
   std::string getBestFromBookCollection(BookIdCollection books, const Bookmark& bookmark, MigrationMode migrationMode) const;
   unsigned int getBookCount_not_protected(const bool localBooks, const bool remoteBooks) const;
   void updateBookDB(const Book& book);

@@ -773,7 +773,7 @@ Library::BookIdCollection getBookIdsFromMSet(const Xapian::MSet& results)
 
 } // unnamed namespace
 
-Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
+Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterResultOrder /*order*/) const
 {
   const auto query = buildXapianQuery(filter);
 
@@ -788,8 +788,13 @@ Library::BookIdCollection Library::filterViaBookDB(const Filter& filter) const
 
 Library::BookIdCollection Library::filter(const Filter& filter) const
 {
+  return this->filter(filter, FilterResultOrder::UNSPECIFIED);
+}
+
+Library::BookIdCollection Library::filter(const Filter& filter, FilterResultOrder order) const
+{
   BookIdCollection result;
-  const auto preliminaryResult = filterViaBookDB(filter);
+  const auto preliminaryResult = filterViaBookDB(filter, order);
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   for(auto id : preliminaryResult) {
     if(filter.accept(m_books.at(id))) {
