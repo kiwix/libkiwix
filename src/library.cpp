@@ -32,6 +32,7 @@
 #include <algorithm>
 #include <set>
 #include <cmath>
+#include <numeric>
 #include <unicode/locid.h>
 #include <xapian.h>
 
@@ -866,102 +867,66 @@ Library::BookIdCollection Library::filter(const Filter& filter, FilterResultOrde
   return result;
 }
 
-template<supportedListSortBy SORT>
-struct KEY_TYPE {
-  typedef std::string TYPE;
-};
-
-template<>
-struct KEY_TYPE<SIZE> {
-  typedef size_t TYPE;
-};
-
-template<>
-struct KEY_TYPE<POPULARITY> {
-  typedef uint32_t TYPE;
-};
-
-template<supportedListSortBy sort>
-class Comparator {
-  private:
-    const Library* const lib;
-    const bool     ascending;
-
-    inline typename KEY_TYPE<sort>::TYPE get_key(const std::string& id);
-
-  public:
-    Comparator(const Library* lib, bool ascending) : lib(lib), ascending(ascending) {}
-    inline bool operator() (const std::string& id1, const std::string& id2) {
-      if (ascending) {
-        return get_key(id1) < get_key(id2);
-      } else {
-        return get_key(id2) < get_key(id1);
-      }
-    }
-};
-
-template<>
-std::string Comparator<TITLE>::get_key(const std::string& id)
+namespace
 {
-  return lib->getBookById(id).getTitle();
+
+// Reorders bookIds according to keys (keys[i] being the sort key of
+// bookIds[i]). Books with equal keys keep their relative order.
+template<class Key>
+void sortByKeys(Library::BookIdCollection& bookIds,
+                const std::vector<Key>& keys,
+                bool ascending)
+{
+  std::vector<size_t> order(bookIds.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::stable_sort(order.begin(), order.end(), [&](size_t i, size_t j) {
+    return ascending ? keys[i] < keys[j] : keys[j] < keys[i];
+  });
+
+  Library::BookIdCollection sortedBookIds;
+  sortedBookIds.reserve(bookIds.size());
+  for (const size_t i : order) {
+    sortedBookIds.push_back(std::move(bookIds[i]));
+  }
+  bookIds = std::move(sortedBookIds);
 }
 
-template<>
-size_t Comparator<SIZE>::get_key(const std::string& id)
-{
-  return lib->getBookById(id).getSize();
-}
-
-template<>
-std::string Comparator<DATE>::get_key(const std::string& id)
-{
-  return lib->getBookById(id).getDate();
-}
-
-template<>
-std::string Comparator<CREATOR>::get_key(const std::string& id)
-{
-  return lib->getBookById(id).getCreator();
-}
-
-template<>
-std::string Comparator<PUBLISHER>::get_key(const std::string& id)
-{
-  return lib->getBookById(id).getPublisher();
-}
-
-template<>
-unsigned Comparator<POPULARITY>::get_key(const std::string& id)
-{
-  const auto& book = lib->getBookById(id);
-  return getPopularityOrDefault(book);
-}
+} // unnamed namespace
 
 void Library::sort(BookIdCollection& bookIds, supportedListSortBy sort, bool ascending) const
 {
-  // NOTE: Can reimplement this method in a way that doesn't require locking
-  // NOTE: for the entire duration of the sort. Will need to obtain (under a
-  // NOTE: lock) the required atributes from the books once, and then the
-  // NOTE: sorting will run on a copy of data without locking.
-  std::lock_guard<std::recursive_mutex> lock(m_mutex);
+  // The sort keys are fetched (under the lock) once per book, then the
+  // sorting runs on that copy of data without holding the lock.
+  const auto sortBy = [&](auto getKey) {
+    std::vector<decltype(getKey(std::declval<const Book&>()))> keys;
+    keys.reserve(bookIds.size());
+    {
+      std::lock_guard<std::recursive_mutex> lock(m_mutex);
+      for (const auto& id : bookIds) {
+        keys.push_back(getKey(m_books.at(id)));
+      }
+    }
+    sortByKeys(bookIds, keys, ascending);
+  };
+
   switch(sort) {
     case TITLE:
-      std::stable_sort(bookIds.begin(), bookIds.end(), Comparator<TITLE>(this, ascending));
+      sortBy([](const Book& b) { return b.getTitle(); });
       break;
     case SIZE:
-      std::stable_sort(bookIds.begin(), bookIds.end(), Comparator<SIZE>(this, ascending));
+      sortBy([](const Book& b) { return b.getSize(); });
       break;
     case DATE:
-      std::stable_sort(bookIds.begin(), bookIds.end(), Comparator<DATE>(this, ascending));
+      sortBy([](const Book& b) { return b.getDate(); });
       break;
     case CREATOR:
-      std::stable_sort(bookIds.begin(), bookIds.end(), Comparator<CREATOR>(this, ascending));
+      sortBy([](const Book& b) { return b.getCreator(); });
       break;
     case PUBLISHER:
-      std::stable_sort(bookIds.begin(), bookIds.end(), Comparator<PUBLISHER>(this, ascending));
+      sortBy([](const Book& b) { return b.getPublisher(); });
       break;
     case POPULARITY:
-      std::stable_sort(bookIds.begin(), bookIds.end(), Comparator<POPULARITY>(this, ascending));
+      sortBy([](const Book& b) { return getPopularityOrDefault(b); });
       break;
     default:
       break;
