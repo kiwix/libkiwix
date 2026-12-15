@@ -41,7 +41,7 @@
                 filteredParams.set(key, value);
             }
         }
-        const feedLink = `${root}/catalog/v2/entries?count=-1&${filteredParams.toString()}`;
+        const feedLink = `${root}/catalog/v3/entries?count=-1&${filteredParams.toString()}`;
         document.querySelector('#headFeedLink').href = feedLink;
         document.querySelector('#feedLink').href = feedLink;
         setFeedToolTip();
@@ -56,7 +56,7 @@
     }
 
     function queryUrlBuilder() {
-        let url = `${root}/catalog/v2/entries?`;
+        let url = `${root}/catalog/v3/entries?`;
         url += Object.keys(incrementalLoadingParams).map(key => `${key}=${incrementalLoadingParams[key]}`).join("&");
         const nonEmptyParams = new URLSearchParams(
             [...params].filter(([, value]) => value !== '')
@@ -376,7 +376,7 @@
     }
 
     async function getBookCount(query) {
-        const url = `${root}/catalog/v2/entries?${query}&count=0`;
+        const url = `${root}/catalog/v3/entries?${query}&count=0`;
         return await fetch(url).then(async (resp) => {
             const data = new window.DOMParser().parseFromString(await resp.text(), 'application/xml');
             return parseInt(data.querySelector('totalResults').innerHTML);
@@ -662,8 +662,8 @@
         updateUIText();
         fadeOutDiv = document.getElementById('fadeOut');
         loader = document.querySelector('.loader');
-        await loadAndDisplayOptions('#languageFilter', `${root}/catalog/v2/languages`, 'language');
-        await loadAndDisplayOptions('#categoryFilter', `${root}/catalog/v2/categories`, 'title');
+        await loadAndDisplayOptions('#languageFilter', `${root}/catalog/v3/languages`, 'language');
+        await loadAndDisplayOptions('#categoryFilter', `${root}/catalog/v3/categories`, 'title');
         await loadAndDisplayBooks();
         document.querySelectorAll('.filter').forEach(filter => {
             filter.addEventListener('change', () => {resetAndFilter(filter.name, filter.value)});
