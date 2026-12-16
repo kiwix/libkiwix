@@ -70,8 +70,9 @@ public: // types
     if ( x.miss() ) {
       try {
         valuePromise.set_value(f());
-      } catch (std::exception& e) {
+      } catch (...) {
         drop(key);
+        valuePromise.set_exception(std::current_exception());
         throw;
       }
     }
@@ -173,10 +174,13 @@ public: // types
       } catch(const std::runtime_error& e) {
         try {
           const auto value = f();
-          valuePromise.set_value(value);
+          // Must come before set_value(): if it throws, the promise must still
+          // be able to take the exception.
           m_weakStore.add(key, value);
-        } catch (std::exception& e) {
+          valuePromise.set_value(value);
+        } catch (...) {
           drop(key);
+          valuePromise.set_exception(std::current_exception());
           throw;
         }
       }

@@ -33,6 +33,12 @@
 #include "../src/tools/concurrent_cache.h"
 #include "gtest/gtest.h"
 
+#include <chrono>
+#include <future>
+#include <memory>
+#include <stdexcept>
+#include <thread>
+
 const unsigned int NUM_OF_TEST2_RECORDS = 100;
 const unsigned int TEST2_CACHE_CAPACITY = 50;
 
@@ -105,6 +111,41 @@ TEST(ConcurrentCacheTest, handleException) {
     EXPECT_THROW(cache.getOrPut(8, []() { throw std::runtime_error("oups"); return 0; }), std::runtime_error);
     val = cache.getOrPut(8, []() { return 888; });
     EXPECT_EQ(val, 888);
+}
+
+// Requests the same missing key from two threads at once, with a loader that
+// fails while the second thread waits for the result of the first one.
+template<class Value>
+void checkThatWaitingThreadGetsLoaderException() {
+    kiwix::ConcurrentCache<int, Value> cache(1);
+    std::promise<void> loadingStarted;
+
+    auto loader = std::async(std::launch::async, [&]() {
+        return cache.getOrPut(7, [&]() -> Value {
+            loadingStarted.set_value();
+            // Give the other thread time to start waiting
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            throw std::runtime_error("oups");
+        });
+    });
+
+    loadingStarted.get_future().wait();
+    auto waiter = std::async(std::launch::async, [&]() {
+        return cache.getOrPut(7, []() -> Value {
+            throw std::runtime_error("oups");
+        });
+    });
+
+    EXPECT_THROW(loader.get(), std::runtime_error);
+    EXPECT_THROW(waiter.get(), std::runtime_error);
+
+    // The failure must not stay in the cache
+    EXPECT_NO_THROW(cache.getOrPut(7, []() { return Value(); }));
+}
+
+TEST(ConcurrentCacheTest, waitingThreadGetsLoaderException) {
+    checkThatWaitingThreadGetsLoaderException<int>();
+    checkThatWaitingThreadGetsLoaderException<std::shared_ptr<int>>();
 }
 
 TEST(ConcurrentCacheTest, weakPtr) {
