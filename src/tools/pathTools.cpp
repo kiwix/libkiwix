@@ -44,6 +44,9 @@
 #include <iomanip>
 #include <iostream>
 #include <algorithm>
+#include <chrono>
+#include <future>
+#include <thread>
 
 #ifdef _WIN32
 # define SEPARATOR "\\"
@@ -336,14 +339,16 @@ bool kiwix::canStoreLargeFiles(const std::string& dirPath)
     return false;
   }
 
-  // FAT32 reports ERROR_DISK_FULL for a too large size, so (unlike below) it
-  // can't be told apart from a lack of free space.
-  LARGE_INTEGER size;
-  size.QuadPart = 1LL << 32;
-  const bool supported = SetFilePointerEx(file, size, NULL, FILE_BEGIN)
-                         && SetEndOfFile(file);
-  CloseHandle(file);
-  return supported;
+  auto extend = [file]() {
+    // FAT32 reports ERROR_DISK_FULL for a too large size, so (unlike below) it
+    // can't be told apart from a lack of free space.
+    LARGE_INTEGER size;
+    size.QuadPart = 1LL << 32;
+    const bool supported = SetFilePointerEx(file, size, NULL, FILE_BEGIN)
+                           && SetEndOfFile(file);
+    CloseHandle(file);
+    return supported;
+  };
 #else
   std::string path = appendToDirectory(dirPath, "kiwix_XXXXXX");
   const int fd = mkstemp(&path[0]);
@@ -351,18 +356,29 @@ bool kiwix::canStoreLargeFiles(const std::string& dirPath)
     return false;
   }
 
-  // The size limit is checked before the free space, so ENOSPC means that
-  // the size itself is supported.
-  bool supported = ftruncate(fd, off_t(1) << 32) == 0 || errno == ENOSPC;
+  auto extend = [fd, path]() {
+    // The size limit is checked before the free space, so ENOSPC means that
+    // the size itself is supported.
+    bool supported = ftruncate(fd, off_t(1) << 32) == 0 || errno == ENOSPC;
 
-  // Not unlinked earlier, as Android's shared storage can't extend an unlinked
-  // file. If it can't be unlinked, at least don't leave a large file behind.
-  if (unlink(path.c_str()) != 0) {
-    supported = ftruncate(fd, 0) == 0 && supported;
-  }
-  close(fd);
-  return supported;
+    // Not unlinked earlier, as Android's shared storage can't extend an
+    // unlinked file. If it can't be unlinked, don't leave a large file behind.
+    if (unlink(path.c_str()) != 0) {
+      supported = ftruncate(fd, 0) == 0 && supported;
+    }
+    close(fd);
+    return supported;
+  };
 #endif
+
+  // Some filesystems write the whole 4 GiB, which can take minutes. FAT32
+  // refuses at once, so no answer in time means that the size is supported.
+  // The file is still extended and removed in the background.
+  std::packaged_task<bool()> task(extend);
+  auto supported = task.get_future();
+  std::thread(std::move(task)).detach();
+  return supported.wait_for(std::chrono::milliseconds(200)) != std::future_status::ready
+         || supported.get();
 }
 
 std::string makeTmpDirectory()

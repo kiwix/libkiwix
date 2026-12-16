@@ -195,7 +195,10 @@ bool fileReadable(const std::string& path);
 /** Checks if a directory can store files of 4 GiB or more.
  *
  * Some filesystems (e.g. FAT32) can't. This is checked by extending a temporary
- * file to 4 GiB without writing its content.
+ * file to 4 GiB without writing its content. As some filesystems write it
+ * anyway, true is returned if this takes more than 200 ms, since FAT32 refuses
+ * at once. The file is then extended and removed in the background (except on
+ * Windows, it is left behind if the process exits before).
  *
  * @param dirPath The path (utf8 encoded) of an existing directory.
  * @return false if such files are not supported or if no file can be created
