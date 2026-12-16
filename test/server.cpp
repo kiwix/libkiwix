@@ -2650,3 +2650,85 @@ TEST(ServerNegativeTest, UnusablePort)
     server.setPort(8910);
   );
 }
+
+
+TEST_F(ServerTest, invalid_optional_parameters)
+{
+  const std::string base =
+      "/ROOT%23%3F/suggest?content=zimfile&term=ray";
+
+  const auto valid = zfs1_->GET(base.c_str());
+  ASSERT_NE(valid, nullptr);
+  ASSERT_EQ(valid->status, 200);
+
+  for (const auto& param : {
+      "&start=abc",
+      "&count=0.5",
+      "&count=99999999999999999999999999"
+  }) {
+    SCOPED_TRACE(param);
+    const auto r = zfs1_->GET((base + param).c_str());
+    ASSERT_NE(r, nullptr);
+    EXPECT_EQ(r->status, 400);
+  }
+}
+
+
+TEST_F(ServerTest, optional_parameter_compatibility)
+{
+  const std::string base =
+      "/ROOT%23%3F/suggest?content=zimfile&term=ray";
+
+  const auto original = zfs1_->GET(base.c_str());
+  ASSERT_NE(original, nullptr);
+  ASSERT_EQ(original->status, 200);
+
+  const auto empty =
+      zfs1_->GET((base + "&start=&count=").c_str());
+  ASSERT_NE(empty, nullptr);
+  EXPECT_EQ(empty->status, 200);
+  EXPECT_EQ(empty->body, original->body);
+
+  const auto invalid =
+      zfs1_->GET((base + "&count=abc&userlang=test").c_str());
+  ASSERT_NE(invalid, nullptr);
+  EXPECT_EQ(invalid->status, 400);
+  EXPECT_NE(invalid->body.find(
+      "Invalid value for query parameter count."),
+      std::string::npos);
+
+  const auto nojsValid =
+      zfs1_->GET("/ROOT%23%3F/nojs");
+  ASSERT_NE(nojsValid, nullptr);
+  ASSERT_EQ(nojsValid->status, 200);
+
+  const auto nojsInvalid =
+      zfs1_->GET("/ROOT%23%3F/nojs?maxsize=abc");
+  ASSERT_NE(nojsInvalid, nullptr);
+  EXPECT_EQ(nojsInvalid->status, 400);
+  EXPECT_NE(nojsInvalid->body.find(
+      "Invalid value for query parameter maxsize."),
+      std::string::npos);
+}
+
+
+TEST_F(ServerTest, invalidPaginationWithoutFulltextIndex)
+{
+  const std::string base =
+      "/ROOT%23%3F/search?content=poor&pattern=whatever";
+
+  const auto valid = zfs1_->GET(base.c_str());
+  ASSERT_NE(valid, nullptr);
+  EXPECT_EQ(valid->status, 404);
+
+  const auto invalid =
+      zfs1_->GET((base + "&pageLength=297mm").c_str());
+  ASSERT_NE(invalid, nullptr);
+  EXPECT_EQ(invalid->status, 400);
+
+  const auto body = invalid->body.find("<body>");
+  ASSERT_NE(body, std::string::npos);
+  EXPECT_NE(invalid->body.find(
+      "Invalid value for query parameter pageLength.", body),
+      std::string::npos);
+}

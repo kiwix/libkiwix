@@ -1007,3 +1007,83 @@ TEST_F(LibraryServerTest, noJS_catalogOnlyMode) {
 }
 
 #undef EXPECT_FILTERING_RESULTS
+
+
+TEST_P(LibraryServerTest, invalid_optional_parameters)
+{
+  const auto valid = getFromCatalogEndpoint("entries?count=1");
+  ASSERT_NE(valid, nullptr);
+  ASSERT_EQ(valid->status, 200);
+
+  const std::vector<std::string> queries = {
+    "entries?start=eleven",
+    "entries?count=invalid&count=1",
+    "entries?count=1%2E5",
+    "entries?count=0.1",
+    "entries?start=10px",
+    "entries?count=99999999999999999999999999",
+    "entries?count=%20",
+    "entries?maxsize=12MB",
+    "partial_entries?count=abc"
+  };
+
+  for (const auto& query : queries) {
+    SCOPED_TRACE(query);
+    const auto r = getFromCatalogEndpoint(query);
+    ASSERT_NE(r, nullptr);
+    EXPECT_EQ(r->status, 400);
+  }
+}
+
+
+TEST_P(LibraryServerTest, optional_parameter_compatibility)
+{
+  const auto r = getFromCatalogEndpoint(
+      "entries?count=abc&format=xml&userlang=test");
+  ASSERT_NE(r, nullptr);
+  EXPECT_EQ(r->status, 400);
+  EXPECT_NE(r->body.find(
+      "<detail>Invalid value for query parameter count.</detail>"),
+      std::string::npos);
+}
+
+
+TEST_P(LibraryServerTest, optional_parameter_result_counts)
+{
+  std::vector<std::pair<std::string, size_t>> cases = {
+    {"entries", 3},
+    {"entries?count=&start=", 3},
+    {"entries?maxsize=", 3},
+    {"entries?maxsize=0", 0},
+    {"entries?count=%31", 1},
+    {"entries?count=0", 0},
+    {"entries?count=1", 1},
+    {"entries?count=-1", 3},
+    {"entries?start=1&count=1", 1},
+    {"entries?start=-1&count=1", 0},
+    {"entries?count=1&count=invalid", 1}
+  };
+
+  if (sizeof(size_t) > 4) {
+    cases.emplace_back("entries?maxsize=4294967296", 3);
+  }
+
+  for (const auto& item : cases) {
+    SCOPED_TRACE(item.first);
+
+    const auto r = getFromCatalogEndpoint(item.first);
+    ASSERT_NE(r, nullptr);
+    ASSERT_EQ(r->status, 200);
+
+    size_t entries = 0;
+    size_t position = 0;
+
+    while ((position = r->body.find(
+        "<entry>", position)) != std::string::npos) {
+      ++entries;
+      position += 7;
+    }
+
+    EXPECT_EQ(entries, item.second);
+  }
+}

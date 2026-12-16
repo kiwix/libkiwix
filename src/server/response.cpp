@@ -484,7 +484,7 @@ HTTP400Response::HTTP400Response(const RequestContext& request)
                       std::string(),
                       /*includeKiwixResponseData=*/true)
 {
-  std::string requestUrl = urlDecode(m_request.get_full_url(), false);
+  std::string requestUrl = encodeDiples(urlDecode(m_request.get_full_url(), false));
   const auto query = m_request.get_query();
   if (!query.empty()) {
     requestUrl += "?" + encodeDiples(query);
