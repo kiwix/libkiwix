@@ -1,3 +1,51 @@
+libkiwix 15.0.0
+===============
+
+ * Library/OPDS:
+  - OPDS is the only library file format, `library.xml` support is dropped (@hamazaspavetisyan #1321 #1326 #1327 #1332 #1383)
+  - Multiple links and illustrations per book in OPDS (@hamazaspavetisyan #1325 #1341 #1385 #1415)
+  - New `/catalog/v3` OPDS endpoint (@veloman-yunkan #1409)
+  - Remove pre-v2 `/catalog` endpoints (@veloman-yunkan #1375)
+  - Support book title ID `kiwix:titleid` (@hamazaspavetisyan #1416 #1372)
+  - Support book popularity `kiwix:popularity` (@hamazaspavetisyan #1374)
+  - Sort catalog search results: title matches first, then by popularity (@hamazaspavetisyan #1432)
+  - ZIM checksums in OPDS (@hamazaspavetisyan #1413 #1452)
+  - Expose the flavour filter in catalog endpoints (@hamazaspavetisyan #1419)
+  - Escape acquisition link hrefs (@hamazaspavetisyan #1362)
+  - Fix exact-match category indexing and query parsing (@Monier-Ayman #1433)
+  - Prevent unsigned overflow in catalog pagination (@daniel-osipov #1440)
+  - Library::sort() faster, non-blocking and stable (@Sarthak-Pandey @hamazaspavetisyan #1398 #1445)
+  - Remove read-only books, origId and downloadId (@hamazaspavetisyan #1396 #1384)
+
+ * Server:
+  - Byte ranges starting beyond 2GB are served correctly (@hamazaspavetisyan #1447)
+  - Escape untrusted book metadata in HTML (@kah-ja #1347 #1348)
+  - Use SVG icons in place of PNG (@dantubhavyasree #1342)
+  - Set document lang and dir from the UI language (RTL support) (@raus7n #1389)
+  - Viewer tab title updated dynamically (@sahilnyk #1355)
+  - Store language filter in localStorage (@sahilnyk #1352)
+  - Stop decoding the whole filters cookie (@cestercian #1333)
+  - Dated letter-suffix ZIM names as permalink aliases (@cestercian #1351)
+  - Spinner while loading full-text search (@Monier-Ayman #1350)
+  - Fix text selection in library cards (@Monier-Ayman #1345)
+  - File sizes in SI (base-1000) units (@lakshyajn #1328)
+  - Fix weak ETag parsing (@Sarthak-Pandey #1381)
+  - Fix network interface enumeration with multiple IPs (@penguincrazy #1406)
+  - Rollback magnet link hack (@kelson42 #1308)
+
+ * Other:
+  - ABI break: PIMPL Book, Book::Illustration, SearchRenderer and Server (@hamazaspavetisyan @veloman-yunkan #1349 #1367 #1368 #1370 #1376)
+  - Remove deprecated methods and redundant Manager fields (@hamazaspavetisyan #1365 #1366)
+  - Remove aria2c related code (@hamazaspavetisyan #1436)
+  - Send a Kiwix User-Agent and let applications set it (@CaptainAni187 #1364)
+  - Fix stripSuffix() and computeRelativePath() edge cases (@Sarthak-Pandey @daniel-osipov #1379 #1387)
+  - New translations (@translatewiki #1290 #1304 #1360 #1407)
+
+ * Compilation/CI:
+  - CI updates (@kelson42 @veloman-yunkan #1306 #1322 #1412)
+  - Daily CI check for unknown CMS language codes (@sireeshamaddikari #1438)
+  - Tests fixes and improvements (@hamazaspavetisyan @veloman-yunkan #1317 #1329 #1390)
+
 libkiwix 14.2.1
 ===============
 
