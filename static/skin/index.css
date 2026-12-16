@@ -67,7 +67,7 @@
     height: 100%;
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     padding: 0 1em;
     cursor: pointer;
     pointer-events: none;
@@ -92,6 +92,10 @@
     background-position: right center;
     background-origin: content-box;
     background-size: 15px;
+}
+
+[dir="rtl"] .kiwixSearch {
+    background-position: left center;
 }
 
 .kiwixButton {

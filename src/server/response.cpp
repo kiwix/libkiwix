@@ -439,6 +439,7 @@ HTTPErrorResponse::HTTPErrorResponse(const RequestContext& request,
 {
   Data::List emptyList;
   *this->m_data = Data(Data::Object{
+                    {"root", request.get_root() },
                     {"CSS_URL", Data::onlyAsNonEmptyValue(cssUrl) },
                     {"PAGE_TITLE",   Data::fromMsgId(pageTitleMsgId)},
                     {"PAGE_HEADING", Data::fromMsgId(headingMsgId)},
