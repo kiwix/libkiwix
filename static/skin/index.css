@@ -332,6 +332,65 @@
     height: 30px;
 }
 
+/* The modal is a column so that the checksum footer sits at its bottom */
+.modal--download {
+    display: flex;
+    flex-direction: column;
+}
+
+.modal--download .modal-heading {
+    flex-shrink: 0;
+}
+
+.modal-checksum {
+    margin-top: auto;
+    padding: 8px 20px;
+    border-top: 1px solid #ececec;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-family: poppins;
+    color: #444343;
+}
+
+.modal-checksum__text {
+    display: flex;
+    flex-direction: column;
+    margin-right: auto;
+    white-space: nowrap;
+}
+
+.modal-checksum__text code {
+    font-family: monospace;
+    font-size: 13px;
+}
+
+.modal-checksum__copy {
+    display: flex;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: none;
+    cursor: pointer;
+}
+
+.modal-checksum__copy:hover,
+.modal-checksum__copy:focus-visible {
+    border-color: #c4c4c4;
+    background-color: #ececec;
+}
+
+.modal-checksum__copy img {
+    height: 24px;
+}
+
+.modal-checksum__copied {
+    margin-left: 6px;
+    font-size: 13px;
+    color: #2e7d32;
+}
+
 .fadeOut {
     position: fixed;
     display: none;

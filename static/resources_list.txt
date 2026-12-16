@@ -8,7 +8,7 @@ skin/feed.svg
 skin/langSelector.svg
 skin/download.svg
 skin/download-white.svg
-skin/hash.svg
+skin/copy.svg
 skin/search-icon.svg
 skin/iso6391To3.js
 skin/isotope.pkgd.min.js

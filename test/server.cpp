@@ -73,9 +73,9 @@ const ResourceCollection resources200Compressible{
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/i18n.js" },
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/i18n.js?cacheid=eca0b41c" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/index.css" },
-  { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.css?cacheid=cdd832f9" },
+  { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.css?cacheid=2693d68c" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/index.js" },
-  { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.js?cacheid=7b3fc823" },
+  { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.js?cacheid=31b3c604" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/iso6391To3.js" },
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/iso6391To3.js?cacheid=ecde2bb3" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/isotope.pkgd.min.js" },
@@ -162,8 +162,8 @@ const ResourceCollection resources200Uncompressible{
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/favicon/safari-pinned-tab.svg?cacheid=8d487e95" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/favicon/site.webmanifest" },
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/favicon/site.webmanifest?cacheid=bc396efb" },
-  { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/hash.svg" },
-  { STATIC_CONTENT,  "/ROOT%23%3F/skin/hash.svg?cacheid=0a4f80ee" },
+  { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/copy.svg" },
+  { STATIC_CONTENT,  "/ROOT%23%3F/skin/copy.svg?cacheid=a8b7416a" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/magnet.svg" },
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/magnet.svg?cacheid=8c5afb9e" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/polyfills.js" },
@@ -355,7 +355,7 @@ TEST_F(ServerTest, CacheIdsOfStaticResources)
     {
       /* url */ "/ROOT%23%3F/",
 R"EXPECTEDRESULT(      href="/ROOT%23%3F/skin/kiwix.css?cacheid=b4e29e64"
-      href="/ROOT%23%3F/skin/index.css?cacheid=cdd832f9"
+      href="/ROOT%23%3F/skin/index.css?cacheid=2693d68c"
     <link rel="apple-touch-icon" sizes="180x180" href="/ROOT%23%3F/skin/favicon/apple-touch-icon.png?cacheid=f86f8df3">
     <link rel="icon" type="image/png" sizes="32x32" href="/ROOT%23%3F/skin/favicon/favicon-32x32.png?cacheid=79ded625">
     <link rel="icon" type="image/png" sizes="16x16" href="/ROOT%23%3F/skin/favicon/favicon-16x16.png?cacheid=a986fedc">
@@ -368,7 +368,7 @@ R"EXPECTEDRESULT(      href="/ROOT%23%3F/skin/kiwix.css?cacheid=b4e29e64"
     <script type="text/javascript" src="/ROOT%23%3F/skin/languages.js?cacheid=96e6ab18" defer></script>
     <script src="/ROOT%23%3F/skin/isotope.pkgd.min.js?cacheid=2e48d392" defer></script>
     <script src="/ROOT%23%3F/skin/iso6391To3.js?cacheid=ecde2bb3"></script>
-    <script type="text/javascript" src="/ROOT%23%3F/skin/index.js?cacheid=7b3fc823" defer></script>
+    <script type="text/javascript" src="/ROOT%23%3F/skin/index.js?cacheid=31b3c604" defer></script>
         <img src="/ROOT%23%3F/skin/feed.svg?cacheid=055b333f"
         <img src="/ROOT%23%3F/skin/langSelector.svg?cacheid=00b59961"
 )EXPECTEDRESULT"
@@ -387,8 +387,8 @@ R"EXPECTEDRESULT(    background-image: url('../skin/search-icon.svg?cacheid=b10a
     {
       /* url */ "/ROOT%23%3F/skin/index.js",
 R"EXPECTEDRESULT(                  <img src="${root}/skin/download-white.svg?cacheid=079ab989">
+                    <img src="${root}/skin/copy.svg?cacheid=a8b7416a" alt="" />
                                 <img src="${root}/skin/download.svg?cacheid=6a74ab00" alt="${$t("direct-download-alt-text")}" />
-                                <img src="${root}/skin/hash.svg?cacheid=0a4f80ee" alt="${$t("hash-download-alt-text")}" />
                                 <img src="${root}/skin/magnet.svg?cacheid=8c5afb9e" alt="${$t("magnet-alt-text")}" />
                                 <img src="${root}/skin/bittorrent.svg?cacheid=2eab2a6b" alt="${$t("torrent-download-alt-text")}" />
 )EXPECTEDRESULT"
