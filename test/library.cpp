@@ -1446,6 +1446,51 @@ TEST(LibrarySortTest, sortByPopularity)
   EXPECT_EQ(bookIds, BookIdCollection(leastPopularFirst.rbegin(), leastPopularFirst.rend()));
 }
 
+TEST(LibrarySortTest, sortByEachBookAttribute)
+{
+  typedef kiwix::Library::BookIdCollection BookIdCollection;
+
+  auto lib = kiwix::Library::create();
+  const auto addBook = [&lib](const std::string& id,
+                              const std::string& title,
+                              uint64_t size,
+                              const std::string& date,
+                              const std::string& creator,
+                              const std::string& publisher) {
+    kiwix::Book book;
+    book.setId(id);
+    book.setTitle(title);
+    book.setSize(size);
+    book.setDate(date);
+    book.setCreator(creator);
+    book.setPublisher(publisher);
+    lib->addBook(book);
+  };
+
+  // Every attribute orders the books differently
+  //       id   title    size  date          creator  publisher
+  addBook("a", "Beta",  3000, "2020-01-01", "Y",     "Z");
+  addBook("b", "Gamma", 1000, "2022-01-01", "X",     "Y");
+  addBook("c", "Alpha", 2000, "2021-01-01", "Z",     "X");
+
+  const auto checkSort = [&lib](kiwix::supportedListSortBy sortBy,
+                                const BookIdCollection& ascendingOrder) {
+    BookIdCollection bookIds = lib->getBooksIds();
+    lib->sort(bookIds, sortBy, true);
+    EXPECT_EQ(bookIds, ascendingOrder);
+
+    bookIds = lib->getBooksIds();
+    lib->sort(bookIds, sortBy, false);
+    EXPECT_EQ(bookIds, BookIdCollection(ascendingOrder.rbegin(), ascendingOrder.rend()));
+  };
+
+  checkSort(kiwix::TITLE,     {"c", "a", "b"});
+  checkSort(kiwix::SIZE,      {"b", "c", "a"});
+  checkSort(kiwix::DATE,      {"a", "c", "b"});
+  checkSort(kiwix::CREATOR,   {"b", "a", "c"});
+  checkSort(kiwix::PUBLISHER, {"c", "b", "a"});
+}
+
 TEST(LibrarySortTest, sortPreservesTheOrderOfEquivalentBooks)
 {
   typedef kiwix::Library::BookIdCollection BookIdCollection;
@@ -1497,6 +1542,24 @@ TEST(LibrarySortTest, sortPreservesTheOrderOfEquivalentBooks)
   expected.insert(expected.end(), lessPopularBooks.begin(), lessPopularBooks.end());
   lib->sort(bookIds, kiwix::POPULARITY, false);
   EXPECT_EQ(bookIds, expected);
+}
+
+TEST(LibrarySortTest, sortWithUnknownBookIdThrowsAndLeavesBookIdsUnchanged)
+{
+  typedef kiwix::Library::BookIdCollection BookIdCollection;
+
+  auto lib = kiwix::Library::create();
+  for ( const char* id : {"b", "c", "a"} ) {
+    kiwix::Book book;
+    book.setId(id);
+    book.setTitle(id);
+    lib->addBook(book);
+  }
+
+  const BookIdCollection originalBookIds{"c", "a", "unknown", "b"};
+  BookIdCollection bookIds = originalBookIds;
+  EXPECT_THROW(lib->sort(bookIds, kiwix::TITLE, true), std::out_of_range);
+  EXPECT_EQ(bookIds, originalBookIds);
 }
 
 #include "./expected_output/library.h"
