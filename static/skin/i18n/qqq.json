@@ -66,6 +66,7 @@
 	"metalink-download-link-text": "Link text for downloading the Metalink (.meta4) file",
 	"hash-download-link-text": "Link text for downloading the hash",
 	"hash-download-alt-text": "Hint for the icon of hash download",
+	"sha256-checksum": "Label for the SHA-256 checksum of the ZIM file, shown next to its (shortened) value",
 	"magnet-link-text": "Link text for a magnet link",
 	"magnet-alt-text": "Hint for the icon of a magnet link",
 	"torrent-download-link-text": "Link text for downloading the torrent file",

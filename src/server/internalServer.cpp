@@ -943,7 +943,7 @@ std::string InternalServer::getNoJSDownloadPageHTML(const std::string& bookId, c
                             getTranslation("download-links-title"),
                             getTranslation("direct-download-link-text"),
                             getTranslation("metalink-download-link-text"),
-                            getTranslation("hash-download-link-text"),
+                            getTranslation("sha256-checksum"),
                             getTranslation("magnet-link-text"),
                             getTranslation("torrent-download-link-text")
   };
@@ -963,6 +963,10 @@ std::string InternalServer::getNoJSDownloadPageHTML(const std::string& bookId, c
     if ( !url.empty() )
       data[kv.first] = url;
   }
+
+  const auto sha256 = book.getDigest(kiwix::Book::DigestType::SHA256);
+  if ( !sha256.empty() )
+    data["sha256"] = sha256;
 
   // Catalogs providing only a single (direct) URL rely on the magnet and
   // torrent files being published next to the ZIM file.

@@ -48,6 +48,7 @@
 	, "direct-download-alt-text": "[I18N TESTING] download directly"
 	, "hash-download-link-text": "Sha256 [I18N TESTING] hash"
 	, "hash-download-alt-text": "download [I18N TESTING] hash"
+	, "sha256-checksum": "SHA-256 [I18N TESTING] checksum"
 	, "magnet-link-text": "Magnet [I18N TESTING] link"
 	, "magnet-alt-text": "download [I18N TESTING] magnet"
 	, "torrent-download-link-text": "Torrent [I18N TESTING] file"
