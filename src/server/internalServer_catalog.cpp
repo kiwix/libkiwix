@@ -108,7 +108,12 @@ std::unique_ptr<Response> InternalServer::handle_catalog_v(const RequestContext&
         "application/opensearchdescription+xml"
     );
   } else if (url == "entry") {
-    const std::string entryId  = request.get_url_part(3);
+    std::string entryId;
+    try {
+      entryId = request.get_url_part(3);
+    } catch (const std::out_of_range&) {
+      return UrlNotFoundResponse(request);
+    }
     return handle_catalog_v_complete_entry(request, entryId);
   } else if (url == "entries") {
     return handle_catalog_v_entries(request, /*partial=*/false);
