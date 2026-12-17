@@ -62,3 +62,20 @@ TEST(I18n, translateBookCategory)
   EXPECT_EQ(translateBookCategory("en", "Qwerty"), "Qwerty");
   EXPECT_EQ(translateBookCategory("test", "Qwerty"), "Qwerty");
 }
+
+TEST(I18n, languageCodesWithSubtags)
+{
+  // Translations are keyed by the name of their file in static/skin/i18n
+  // (e.g. pt-br.json), which is also the code used by the frontend.
+  const std::string en = getTranslatedString("en", "404-page-title");
+  EXPECT_NE(getTranslatedString("pt-br",   "404-page-title"), en);
+  EXPECT_NE(getTranslatedString("zh-hans", "404-page-title"), en);
+  EXPECT_NE(getTranslatedString("zh-hant", "404-page-title"), en);
+
+  EXPECT_EQ(selectMostSuitableLanguage({{"pt-br", 1}}), "pt-br");
+  EXPECT_EQ(selectMostSuitableLanguage({{"zh-hans", 1}}), "zh-hans");
+
+  // The C++ identifier forms are not language codes
+  EXPECT_EQ(getTranslatedString("pt_br", "404-page-title"), en);
+  EXPECT_EQ(selectMostSuitableLanguage({{"pt_br", 1}}), "en");
+}
