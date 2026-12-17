@@ -32,7 +32,7 @@ def to_identifier(name):
 
 def lang_code(filename):
     filename = os.path.basename(filename)
-    lang = to_identifier(os.path.splitext(filename)[0])
+    lang = os.path.splitext(filename)[0]
     print(filename, '->', lang)
     return lang
 
@@ -94,7 +94,7 @@ class Resource:
             self.data = f.read()
 
     def get_string_table_name(self):
-        return "string_table_for_" + self.lang_code
+        return "string_table_for_" + to_identifier(self.lang_code)
 
     def get_string_table(self):
         table_entries = ",\n  ".join(self.get_string_table_entries())
