@@ -289,4 +289,20 @@ TEST(stringTools, removeAccents)
     EXPECT_EQ(kiwix::removeAccents("Mïß Ůñîvèrsé"), "miß universe");
 }
 
+TEST(stringTools, escapeForJSON)
+{
+    EXPECT_EQ(kiwix::escapeForJSON(""), "");
+    EXPECT_EQ(kiwix::escapeForJSON("plain text 123"), "plain text 123");
+    EXPECT_EQ(kiwix::escapeForJSON("\\\n\r\t\""), "\\\\\\n\\r\\t\\\"");
+    EXPECT_EQ(kiwix::escapeForJSON("\"quoted\"", false), "\"quoted\"");
+
+    // Control characters < 0x20 must be escaped as lowercase 4-digit hex
+    const std::string ctrlChars("\x00\x01\x08\x0b\x0c\x1f", 6);
+    EXPECT_EQ(kiwix::escapeForJSON(ctrlChars),
+              "\\u0000\\u0001\\u0008\\u000b\\u000c\\u001f");
+
+    // UTF-8 multi-byte characters must pass through unchanged
+    EXPECT_EQ(kiwix::escapeForJSON("Café \x0b naïve"), "Café \\u000b naïve");
+}
+
 } // unnamed namespace
