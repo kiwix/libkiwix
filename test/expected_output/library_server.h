@@ -67,7 +67,7 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    />\n" \
   "    <link\n" \
   "      type=\"text/css\"\n" \
-  "      href=\"/ROOT%23%3F/skin/index.css?cacheid=cdd832f9\"\n" \
+  "      href=\"/ROOT%23%3F/skin/index.css?cacheid=2693d68c\"\n" \
   "      rel=\"Stylesheet\"\n" \
   "    />\n" \
   "    <link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/ROOT%23%3F/skin/favicon/apple-touch-icon.png?cacheid=f86f8df3\">\n" \
@@ -303,9 +303,6 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim\" download>\n" \
   "        <div>Direct</div>\n" \
   "    </a>\n" \
-  "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim.sha256\" download>\n" \
-  "        <div>SHA-256 checksum</div>\n" \
-  "    </a>\n" \
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim.magnet\" target=\"_blank\">\n" \
   "        <div>Magnet link</div>\n" \
   "    </a>\n" \
@@ -341,9 +338,9 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles.zim.meta4\" download>\n" \
   "        <div>Metalink</div>\n" \
   "    </a>\n" \
-  "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles.zim.sha256\" download>\n" \
-  "        <div>SHA-256 checksum</div>\n" \
-  "    </a>\n" \
+  "    <div>\n" \
+  "        SHA-256 checksum: <code>d4368987aa73e7e35af96c660aead3748ac92648b3248b45df5a4c6c34e7f1b9</code>\n" \
+  "    </div>\n" \
   "    <a href=\"magnet:?xt=urn:md5:md5sum-of-zimfile_raycharles.zim&amp;xl=569304&amp;dn=zimfile_raycharles.zim\" target=\"_blank\">\n" \
   "        <div>Magnet link</div>\n" \
   "    </a>\n" \

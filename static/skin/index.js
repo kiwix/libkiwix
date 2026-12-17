@@ -170,9 +170,9 @@
       return $t("download") + (zimSize ? ` - ${zimSize}`: '');
     }
 
-    function downloadButtonHtml(url, zimSize) {
+    function downloadButtonHtml(url, zimSize, sha256) {
         return url
-             ? `<div class="book__download" data-link="${url}" data-size="${zimSize}">
+             ? `<div class="book__download" data-link="${url}" data-size="${zimSize}" data-sha256="${sha256}">
                   <img src="${root}/skin/download-white.svg?KIWIXCACHEID">
                   <span ">${downloadButtonText(zimSize)}</span>
                 </div>`
@@ -227,6 +227,7 @@
             downloadLink = '';
         }
         const humanFriendlyZimSize = humanFriendlySize(zimSize);
+        const sha256 = getSha256(book);
 
         const divTag = document.createElement('div');
         divTag.setAttribute('class', 'book');
@@ -254,7 +255,7 @@
             <div class="book__languageTag" ${languageAttr}>${getLanguageCodeToDisplay(langCode)}</div>
             <div class="book__tags"><div class="book__tags--wrapper">${tagHtml}</div></div>
             </div>
-            ${downloadButtonHtml(downloadLink, humanFriendlyZimSize)}
+            ${downloadButtonHtml(downloadLink, humanFriendlyZimSize, sha256)}
             </div></div>`;
 
         const bookLink = divTag.querySelector('.book__link');
@@ -315,14 +316,91 @@
         return magnetLink;
     }
 
+    // The SHA-256 digest of the ZIM file, if the OPDS entry provides one
+    // (anything that doesn't look like a SHA-256 digest is ignored).
+    function getSha256(book) {
+        const digest = book.querySelector('zimdigests > zimdigest[type="sha256"]');
+        const value = digest ? digest.textContent.trim().toLowerCase() : '';
+        return /^[0-9a-f]{64}$/.test(value) ? value : '';
+    }
+
+    // Like GitHub does for commit hashes, only the beginning of the checksum
+    // is displayed; the full value is in the tooltip and is what gets copied.
+    function shortChecksum(checksum) {
+        return checksum.substring(0, 7);
+    }
+
+    // navigator.clipboard is available only in secure contexts (HTTPS or
+    // localhost), while kiwix-serve is often accessed over plain HTTP on a
+    // local network. In that case fall back to document.execCommand('copy').
+    async function copyToClipboard(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch {
+                // Try the fallback below
+            }
+        }
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.setAttribute('readonly', '');
+        textArea.style.position = 'fixed';
+        textArea.style.opacity = '0';
+        document.body.appendChild(textArea);
+        textArea.select();
+        let copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch {
+            copied = false;
+        }
+        textArea.remove();
+        return copied;
+    }
+
+    // The checksum is set via DOM properties rather than interpolated into
+    // HTML, so that it can never be interpreted as markup.
+    function addChecksumFooter(modal, sha256) {
+        if (!sha256)
+            return;
+        modal.insertAdjacentHTML('beforeend', `<div class="modal-checksum">
+                <div class="modal-checksum__text">
+                    <span>${$t("sha256-checksum")}</span>
+                    <span>
+                        <code></code>
+                        <span class="modal-checksum__copied" role="status"></span>
+                    </span>
+                </div>
+                <button type="button" class="modal-checksum__copy"
+                        title="${$t("copy-sha256-checksum")}" aria-label="${$t("copy-sha256-checksum")}">
+                    <img src="${root}/skin/copy.svg?KIWIXCACHEID" alt="" />
+                </button>
+            </div>`);
+        const footer = modal.lastElementChild;
+        const checksum = footer.querySelector('code');
+        checksum.textContent = shortChecksum(sha256);
+        checksum.title = sha256;
+        const feedback = footer.querySelector('.modal-checksum__copied');
+        let feedbackTimer;
+        footer.querySelector('.modal-checksum__copy').addEventListener('click', async () => {
+            if (!await copyToClipboard(sha256))
+                return;
+            feedback.textContent = $t("copied-to-clipboard");
+            clearTimeout(feedbackTimer);
+            feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 2000);
+        });
+    }
+
     function insertModal(button) {
         const downloadSize = button.getAttribute('data-size');
         const downloadLink = button.getAttribute('data-link');
+        const sha256 = button.getAttribute('data-sha256');
         button.addEventListener('click', async (event) => {
             event.preventDefault();
             const magnetLink = await getMagnetLink(downloadLink);
             document.body.insertAdjacentHTML('beforeend', `<div class="modal-wrapper">
-                <div class="modal">
+                <div class="modal modal--download">
                     <div class="modal-heading">
                         <div class="modal-title">
                             <div>
@@ -350,12 +428,6 @@
                                 <div>${$t("direct-download-link-text")}</div>
                             </a>
                         </div>
-                        <div class="modal-regular-download">
-                            <a href="${downloadLink}.sha256" download>
-                                <img src="${root}/skin/hash.svg?KIWIXCACHEID" alt="${$t("hash-download-alt-text")}" />
-                                <div>${$t("hash-download-link-text")}</div>
-                            </a>
-                        </div>
                         ${magnetLink ?
                         `<div class="modal-regular-download">
                             <a href="${magnetLink}" target="_blank">
@@ -372,6 +444,7 @@
                     </div>
                 </div>
             </div>`);
+            addChecksumFooter(document.body.lastElementChild.querySelector('.modal'), sha256);
         })
     }
 

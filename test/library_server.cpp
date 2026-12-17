@@ -917,9 +917,6 @@ TEST(NoJSDownloadLinks, eachAcquisitionLinkIsUsedAsIs) {
     <a href="https://example.com/all.zim.meta4" download>
         <div>Metalink</div>
     </a>
-    <a href="https://example.com/all.zim.sha256" download>
-        <div>SHA-256 checksum</div>
-    </a>
     <a href="magnet:?xt=urn:btih:allzim" target="_blank">
         <div>Magnet link</div>
     </a>
