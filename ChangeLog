@@ -32,6 +32,7 @@ libkiwix 15.0.0
   - Fix weak ETag parsing (@Sarthak-Pandey #1381)
   - Fix network interface enumeration with multiple IPs (@penguincrazy #1406)
   - Rollback magnet link hack (@kelson42 #1308)
+  - Show the book favicon/illustration in the Kiwix server viewer top frame (@Atharva09-lang #1446)
 
  * Other:
   - ABI break: PIMPL Book, Book::Illustration, SearchRenderer and Server (@hamazaspavetisyan @veloman-yunkan #1349 #1367 #1368 #1370 #1376)
