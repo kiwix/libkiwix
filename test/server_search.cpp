@@ -1704,3 +1704,120 @@ TEST(LibForServerSearchTest, bookSelectionNegativeTests)
   }
 }
 
+
+
+TEST(LibForServerSearchTest, invalid_optional_parameters)
+{
+  ZimFileServer zfs(
+      SERVER_PORT,
+      ZimFileServer::DEFAULT_OPTIONS,
+      "./test/lib_for_server_search_test.opds");
+
+  const std::string base =
+      "/ROOT%23%3F/search?pattern=razaf&books.id=" RAYCHARLESZIMID;
+
+  const auto valid = zfs.GET(base.c_str());
+  ASSERT_NE(valid, nullptr);
+  ASSERT_EQ(valid->status, 200);
+
+  for (const auto& param : {
+      "&pageLength=297mm",
+      "&start=abc",
+      "&pageLength=0.1"
+  }) {
+    SCOPED_TRACE(param);
+    const auto r = zfs.GET((base + param).c_str());
+    ASSERT_NE(r, nullptr);
+    EXPECT_EQ(r->status, 400);
+  }
+}
+
+
+TEST(LibForServerSearchTest, optional_parameter_compatibility)
+{
+  ZimFileServer zfs(
+      SERVER_PORT,
+      ZimFileServer::DEFAULT_OPTIONS,
+      "./test/lib_for_server_search_test.opds");
+
+  const std::string base =
+      "/ROOT%23%3F/search?pattern=jazz&books.id=" RAYCHARLESZIMID;
+
+  for (const auto& param : {
+      "&latitude=",
+      "&latitude=10"
+  }) {
+    SCOPED_TRACE(param);
+    const auto r = zfs.GET((base + param).c_str());
+    ASSERT_NE(r, nullptr);
+    EXPECT_EQ(r->status, 200);
+  }
+
+
+  const std::vector<std::pair<std::string, unsigned>> pageSizes = {
+    {"", 25},
+    {"&pageLength=", 25},
+    {"&pageLength=0", 25},
+    {"&pageLength=1", 1},
+    {"&pageLength=140", 140},
+    {"&pageLength=141", 140}
+  };
+
+  for (const auto& item : pageSizes) {
+    SCOPED_TRACE(item.first);
+    const auto r = zfs.GET(
+        (base + item.first + "&format=xml").c_str());
+    ASSERT_NE(r, nullptr);
+    ASSERT_EQ(r->status, 200);
+    EXPECT_NE(r->body.find(
+        "<opensearch:itemsPerPage>" + std::to_string(item.second)
+        + "</opensearch:itemsPerPage>"), std::string::npos);
+
+    size_t count = 0;
+    size_t position = 0;
+    while ((position = r->body.find(
+        "<item>", position)) != std::string::npos) {
+      ++count;
+      position += 6;
+    }
+    EXPECT_EQ(count, item.second > 44 ? 44u : item.second);
+  }
+
+  const std::vector<std::pair<std::string, std::string>> invalid = {
+    {"&latitude=abc&longitude=10&distance=5", "latitude"},
+    {"&latitude=10&longitude=abc&distance=5", "longitude"},
+    {"&latitude=10&longitude=10&distance=abc", "distance"},
+    {"&longitude=abc", "longitude"},
+    {"&latitude=nan&longitude=10&distance=5", "latitude"},
+    {"&latitude=10&longitude=10&distance=inf", "distance"},
+    {"&latitude=1e100", "latitude"},
+    {"&pageLength=297mm", "pageLength"}
+  };
+
+  for (const auto& item : invalid) {
+    SCOPED_TRACE(item.first);
+    const auto r = zfs.GET(
+        (base + item.first + "&format=xml&userlang=test").c_str());
+    ASSERT_NE(r, nullptr);
+    EXPECT_EQ(r->status, 400);
+    EXPECT_NE(r->body.find(
+        "<detail>Invalid value for query parameter "
+        + item.second + ".</detail>"), std::string::npos);
+  }
+
+  const std::string filterBase =
+      "/ROOT%23%3F/search?pattern=travel"
+      "&books.filter.name=wikipedia_en_ray_charles";
+
+  const auto valid = zfs.GET(filterBase.c_str());
+  ASSERT_NE(valid, nullptr);
+  ASSERT_EQ(valid->status, 200);
+
+  const auto bad = zfs.GET(
+      (filterBase + "&books.filter.maxsize=abc").c_str());
+  ASSERT_NE(bad, nullptr);
+  EXPECT_EQ(bad->status, 400);
+  EXPECT_NE(bad->body.find(
+      "Invalid value for query parameter books.filter.maxsize."),
+      std::string::npos);
+}

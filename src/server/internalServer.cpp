@@ -199,9 +199,10 @@ Filter get_search_filter(const RequestContext& request, const std::string& prefi
     try {
       filter.query(request.get_argument(prefix+"q"));
     } catch (const std::out_of_range&) {}
-    try {
-      filter.maxSize(request.get_argument<unsigned long>(prefix+"maxsize"));
-    } catch (...) {}
+    size_t maxSize = 0;
+    if (request.get_optional_argument(prefix+"maxsize", maxSize)) {
+      filter.maxSize(maxSize);
+    }
     try {
       filter.name(request.get_argument(prefix+"name"));
     } catch (const std::out_of_range&) {}
@@ -417,14 +418,21 @@ SearchInfo InternalServer::getSearchInfo(const RequestContext& request) const
   auto pattern = request.get_optional_param<std::string>("pattern", "");
   GeoQuery geoQuery;
 
-  /* Retrive geo search */
-  try {
-    auto latitude = request.get_argument<float>("latitude");
-    auto longitude = request.get_argument<float>("longitude");
-    auto distance = request.get_argument<float>("distance");
+  /* Retrieve geo search */
+  float latitude = 0;
+  float longitude = 0;
+  float distance = 0;
+
+  const bool hasLatitude =
+      request.get_optional_argument("latitude", latitude);
+  const bool hasLongitude =
+      request.get_optional_argument("longitude", longitude);
+  const bool hasDistance =
+      request.get_optional_argument("distance", distance);
+
+  if (hasLatitude && hasLongitude && hasDistance) {
     geoQuery = GeoQuery(latitude, longitude, distance);
-  } catch(const std::out_of_range&) {}
-    catch(const std::invalid_argument&) {}
+  }
   return SearchInfo(pattern, geoQuery, bookIds.second, bookIds.first);
 }
 
@@ -817,6 +825,11 @@ std::unique_ptr<Response> InternalServer::handle_request(const RequestContext& r
     const std::string contentUrl = m_root + "/content" + urlEncode(url);
     const std::string query = getSearchComponent(request);
     return Response::build_redirect(contentUrl + query);
+  } catch (const InvalidQueryParameter& e) {
+    return HTTP400Response(request)
+      + ParameterizedMessage("non-translated-text", {{"MSG", e.what()}});
+  } catch (const Error& e) {
+    return HTTP400Response(request) + e.message();
   } catch (std::exception& e) {
     fprintf(stderr, "===== Unhandled error : %s\n", e.what());
     return HTTP500Response(request, m_root, request.get_full_url(), e.what());
@@ -1090,12 +1103,7 @@ std::unique_ptr<Response> InternalServer::handle_search(const RequestContext& re
     return UrlNotFoundResponse(request);
   }
 
-  try {
-    return handle_search_request(request);
-  } catch (const Error& e) {
-    return HTTP400Response(request)
-      + e.message();
-  }
+  return handle_search_request(request);
 }
 
 namespace
@@ -1118,6 +1126,9 @@ std::unique_ptr<Response> InternalServer::handle_search_request(const RequestCon
 {
   auto searchInfo = getSearchInfo(request);
   auto bookIds = searchInfo.getBookIds();
+
+  const auto start = request.get_optional_param("start", 0u);
+  const auto pageLength = getSearchPageSize(request);
 
   /* Make the search */
   // Try to get a search from the searchInfo, else build it
@@ -1153,8 +1164,6 @@ std::unique_ptr<Response> InternalServer::handle_search_request(const RequestCon
     return response;
   }
 
-  const auto start = max(0u, request.get_optional_param("start", 0u));
-  const auto pageLength = getSearchPageSize(request);
 
   /* Get the results */
   SearchRenderer renderer(search->getResults(start, pageLength), start,
@@ -1264,10 +1273,10 @@ InternalServer::search_catalog(const RequestContext& request,
     // query first, and the most popular ones first within these two groups
     const auto order = isV3 ? FilterResultOrder::TITLE_MATCHES_THEN_POPULARITY
                             : FilterResultOrder::UNSPECIFIED;
-    std::vector<std::string> bookIdsToDump = mp_library->filter(filter, order);
-    const auto totalResults = bookIdsToDump.size();
     const long count = request.get_optional_param("count", 10L);
     const size_t startIndex = request.get_optional_param<size_t>("start", 0);
+    std::vector<std::string> bookIdsToDump = mp_library->filter(filter, order);
+    const auto totalResults = bookIdsToDump.size();
     const size_t intendedCount = count >= 0 ? count : bookIdsToDump.size();
     bookIdsToDump = subrange(bookIdsToDump, startIndex, intendedCount);
     opdsDumper.setOpenSearchInfo(totalResults, startIndex, bookIdsToDump.size());
