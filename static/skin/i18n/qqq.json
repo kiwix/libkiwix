@@ -12,6 +12,7 @@
 	"no-such-book": "Error text when the requested book is not found in the library",
 	"too-many-books": "Error text when user request more books than the limit set by the administrator",
 	"no-book-found": "Error text when no book matches the selection criteria",
+	"search-in-one-language": "Heading above the list of links on the error page shown when a search would include books in different languages. Each link repeats the same search in one language.",
 	"url-not-found": "Error text about wrong URL for an HTTP 404 error",
 	"suggest-search": "Suggest a search when the URL points to a non existing article",
 	"random-article-failure": "Failure of the random article selection procedure",
