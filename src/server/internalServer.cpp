@@ -310,6 +310,18 @@ Languages getLanguages(const Library& lib, const Library::BookIdSet& bookIds) {
   return langs;
 }
 
+// The search was refused because the selected books are in different
+// languages. Carries links to the same search in each single language.
+struct ConfusionOfTonguesError : Error
+{
+  explicit ConfusionOfTonguesError(std::vector<LanguageSuggestion> s)
+    : Error(nonParameterizedMessage("confusion-of-tongues"))
+    , suggestions(std::move(s))
+  {}
+
+  std::vector<LanguageSuggestion> suggestions;
+};
+
 struct CustomizedResourceData
 {
   std::string mimeType;
@@ -406,12 +418,66 @@ std::pair<std::string, Library::BookIdSet> InternalServer::selectBooks(const Req
   return {queryString, bookIds};
 }
 
+std::vector<LanguageSuggestion>
+InternalServer::getLanguageSuggestions(const RequestContext& request,
+                                       const Library::BookIdSet& bookIds) const
+{
+  std::vector<LanguageSuggestion> suggestions;
+
+  // books.filter.lang is ignored when books are selected by id or name
+  const auto hasArg = [&](const std::string& name) {
+    try {
+      request.get_arguments(name);
+      return true;
+    } catch (const std::out_of_range&) {
+      return false;
+    }
+  };
+  if ( hasArg("books.id") || hasArg("books.name") ) {
+    return suggestions;
+  }
+
+  const auto otherParams = request.get_query(
+      [](const std::string& key) { return key != "books.filter.lang"; },
+      true);
+
+  for ( const auto& lang : getLanguages(*mp_library, bookIds) ) {
+    Filter filter = get_search_filter(request, "books.filter.");
+    filter.lang(lang);
+    const auto ids = mp_library->filter(filter);
+    const Library::BookIdSet langBookIds(ids.begin(), ids.end());
+
+    // Only suggest a search that would not be refused again
+    try {
+      checkBookNumber(langBookIds, m_multizimSearchLimit);
+    } catch (const Error&) {
+      continue;
+    }
+    if ( getLanguages(*mp_library, langBookIds).size() != 1 ) {
+      continue;
+    }
+
+    std::string query = otherParams;
+    if ( !query.empty() ) {
+      query += "&";
+    }
+    query += "books.filter.lang=" + urlEncode(lang);
+
+    suggestions.push_back({
+      request.get_root() + "/search?" + query,
+      lang,
+      langBookIds.size()
+    });
+  }
+  return suggestions;
+}
+
 SearchInfo InternalServer::getSearchInfo(const RequestContext& request) const
 {
   auto bookIds = selectBooks(request);
   checkBookNumber(bookIds.second, m_multizimSearchLimit);
   if ( getLanguages(*mp_library, bookIds.second).size() != 1 ) {
-    throw Error(nonParameterizedMessage("confusion-of-tongues"));
+    throw ConfusionOfTonguesError(getLanguageSuggestions(request, bookIds.second));
   }
 
   auto pattern = request.get_optional_param<std::string>("pattern", "");
@@ -1092,6 +1158,9 @@ std::unique_ptr<Response> InternalServer::handle_search(const RequestContext& re
 
   try {
     return handle_search_request(request);
+  } catch (const ConfusionOfTonguesError& e) {
+    return (HTTP400Response(request) + e.message())
+           .setLanguageSuggestions(e.suggestions);
   } catch (const Error& e) {
     return HTTP400Response(request)
       + e.message();
