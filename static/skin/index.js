@@ -428,6 +428,13 @@
                                 <div>${$t("direct-download-link-text")}</div>
                             </a>
                         </div>
+                        <div class="modal-regular-download">
+                            <a href="${downloadLink}.torrent" download>
+                                <img src="${root}/skin/bittorrent.svg?KIWIXCACHEID" alt="${$t("torrent-download-alt-text")}" />
+                                <div>${$t("torrent-download-link-text")}</div>
+                            </a>
+                        </div>
+
                         ${magnetLink ?
                         `<div class="modal-regular-download">
                             <a href="${magnetLink}" target="_blank">
@@ -435,12 +442,6 @@
                                 <div>${$t("magnet-link-text")}</div>
                             </a>
                         </div>` : ``}
-                        <div class="modal-regular-download">
-                            <a href="${downloadLink}.torrent" download>
-                                <img src="${root}/skin/bittorrent.svg?KIWIXCACHEID" alt="${$t("torrent-download-alt-text")}" />
-                                <div>${$t("torrent-download-link-text")}</div>
-                            </a>
-                        </div>
                     </div>
                 </div>
             </div>`);
