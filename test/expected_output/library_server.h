@@ -288,14 +288,18 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n" \
   "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" \
   "    <title>Download book</title>\n" \
+  "    <style>\n" \
+  "        .downloadLinksTitle {\n" \
+  "            text-align: center;\n" \
+  "            font-size: 32px;\n" \
+  "            margin-bottom: 8px;\n" \
+  "        }\n" \
+  "\n" \
+  "        .downloadChecksum {\n" \
+  "            margin-top: 16px;\n" \
+  "        }\n" \
+  "    </style>\n" \
   "</head>\n" \
-  "<style>\n" \
-  "    .downloadLinksTitle {\n" \
-  "        text-align: center;\n" \
-  "        font-size: 32px;\n" \
-  "        margin-bottom: 8px;\n" \
-  "    }\n" \
-  "</style>\n" \
   "<body>\n" \
   "    <div class=\"downloadLinksTitle\">\n" \
   "        Download links for <b><i>Ray (uncategorized) Charles</i></b>\n" \
@@ -303,14 +307,14 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim\" download>\n" \
   "        <div>Direct</div>\n" \
   "    </a>\n" \
-  "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim.magnet\" target=\"_blank\">\n" \
-  "        <div>Magnet link</div>\n" \
-  "    </a>\n" \
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim.torrent\" download>\n" \
   "        <div>BitTorrent</div>\n" \
   "    </a>\n" \
+  "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles_uncategorized.zim.magnet\" target=\"_blank\">\n" \
+  "        <div>Magnet link</div>\n" \
+  "    </a>\n" \
   "</body>\n" \
-  "</html>"
+  "</html>\n"
 
 #define RAY_CHARLES_DOWNLOAD \
   "<!DOCTYPE html>\n" \
@@ -320,14 +324,18 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n" \
   "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" \
   "    <title>Download book</title>\n" \
+  "    <style>\n" \
+  "        .downloadLinksTitle {\n" \
+  "            text-align: center;\n" \
+  "            font-size: 32px;\n" \
+  "            margin-bottom: 8px;\n" \
+  "        }\n" \
+  "\n" \
+  "        .downloadChecksum {\n" \
+  "            margin-top: 16px;\n" \
+  "        }\n" \
+  "    </style>\n" \
   "</head>\n" \
-  "<style>\n" \
-  "    .downloadLinksTitle {\n" \
-  "        text-align: center;\n" \
-  "        font-size: 32px;\n" \
-  "        margin-bottom: 8px;\n" \
-  "    }\n" \
-  "</style>\n" \
   "<body>\n" \
   "    <div class=\"downloadLinksTitle\">\n" \
   "        Download links for <b><i>Ray Charles</i></b>\n" \
@@ -335,17 +343,17 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles.zim\" download>\n" \
   "        <div>Direct</div>\n" \
   "    </a>\n" \
-  "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles.zim.meta4\" download>\n" \
-  "        <div>Metalink</div>\n" \
-  "    </a>\n" \
-  "    <div>\n" \
-  "        SHA-256 checksum: <code>d4368987aa73e7e35af96c660aead3748ac92648b3248b45df5a4c6c34e7f1b9</code>\n" \
-  "    </div>\n" \
-  "    <a href=\"magnet:?xt=urn:md5:md5sum-of-zimfile_raycharles.zim&amp;xl=569304&amp;dn=zimfile_raycharles.zim\" target=\"_blank\">\n" \
-  "        <div>Magnet link</div>\n" \
-  "    </a>\n" \
   "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles.zim.torrent\" download>\n" \
   "        <div>BitTorrent</div>\n" \
   "    </a>\n" \
+  "    <a href=\"magnet:?xt=urn:md5:md5sum-of-zimfile_raycharles.zim&amp;xl=569304&amp;dn=zimfile_raycharles.zim\" target=\"_blank\">\n" \
+  "        <div>Magnet link</div>\n" \
+  "    </a>\n" \
+  "    <a href=\"https://github.com/kiwix/libkiwix/raw/master/test/data/zimfile_raycharles.zim.meta4\" download>\n" \
+  "        <div>Metalink</div>\n" \
+  "    </a>\n" \
+  "    <div class=\"downloadChecksum\">\n" \
+  "        SHA-256 checksum: <code>d4368987aa73e7e35af96c660aead3748ac92648b3248b45df5a4c6c34e7f1b9</code>\n" \
+  "    </div>\n" \
   "</body>\n" \
-  "</html>"
+  "</html>\n"

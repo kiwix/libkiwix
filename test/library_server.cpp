@@ -899,14 +899,18 @@ TEST(NoJSDownloadLinks, eachAcquisitionLinkIsUsedAsIs) {
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Download book</title>
+    <style>
+        .downloadLinksTitle {
+            text-align: center;
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .downloadChecksum {
+            margin-top: 16px;
+        }
+    </style>
 </head>
-<style>
-    .downloadLinksTitle {
-        text-align: center;
-        font-size: 32px;
-        margin-bottom: 8px;
-    }
-</style>
 <body>
     <div class="downloadLinksTitle">
         Download links for <b><i>All links</i></b>
@@ -914,17 +918,18 @@ TEST(NoJSDownloadLinks, eachAcquisitionLinkIsUsedAsIs) {
     <a href="https://example.com/all.zim" download>
         <div>Direct</div>
     </a>
-    <a href="https://example.com/all.zim.meta4" download>
-        <div>Metalink</div>
+    <a href="https://example.com/all.zim.tor" download>
+        <div>BitTorrent</div>
     </a>
     <a href="magnet:?xt=urn:btih:allzim" target="_blank">
         <div>Magnet link</div>
     </a>
-    <a href="https://example.com/all.zim.tor" download>
-        <div>BitTorrent</div>
+    <a href="https://example.com/all.zim.meta4" download>
+        <div>Metalink</div>
     </a>
 </body>
-</html>)";
+</html>
+)";
   EXPECT_EQ(r->body, expected_output);
 }
 
@@ -940,14 +945,18 @@ TEST(NoJSDownloadLinks, missingLinkKindsAreOmitted) {
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Download book</title>
+    <style>
+        .downloadLinksTitle {
+            text-align: center;
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .downloadChecksum {
+            margin-top: 16px;
+        }
+    </style>
 </head>
-<style>
-    .downloadLinksTitle {
-        text-align: center;
-        font-size: 32px;
-        margin-bottom: 8px;
-    }
-</style>
 <body>
     <div class="downloadLinksTitle">
         Download links for <b><i>Metalink only</i></b>
@@ -956,7 +965,8 @@ TEST(NoJSDownloadLinks, missingLinkKindsAreOmitted) {
         <div>Metalink</div>
     </a>
 </body>
-</html>)";
+</html>
+)";
   EXPECT_EQ(r->body, expected_output);
 }
 
