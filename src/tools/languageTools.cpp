@@ -34,6 +34,7 @@ std::map<std::string, std::string> iso639_3 = {
     {"ido", "ido"},
     {"kbp", "kabɩyɛ"},
     {"kld", "Gamilaraay"},
+    {"kmr", "Kurmancî"},
     {"lbe", "лакку маз"},
     {"lbj", "ལ་དྭགས་སྐད་"},
     {"lld", "ladin"},
