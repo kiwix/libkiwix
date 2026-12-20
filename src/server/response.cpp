@@ -493,6 +493,16 @@ HTTP400Response::HTTP400Response(const RequestContext& request)
   *this += ParameterizedMessage("invalid-request", {{"url", requestUrl}});
 }
 
+HTTP403Response::HTTP403Response(const RequestContext& request)
+  : HTTPErrorResponse(request,
+                      MHD_HTTP_FORBIDDEN,
+                      "403-page-title",
+                      "403-page-heading",
+                      std::string(),
+                      /*includeKiwixResponseData=*/true)
+{
+}
+
 HTTP500Response::HTTP500Response(const RequestContext& request,
                                  const std::string& root,
                                  const std::string& urlPath,

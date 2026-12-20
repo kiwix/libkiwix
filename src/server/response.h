@@ -180,6 +180,11 @@ struct HTTP400Response : HTTPErrorResponse
   explicit HTTP400Response(const RequestContext& request);
 };
 
+struct HTTP403Response : HTTPErrorResponse
+{
+  explicit HTTP403Response(const RequestContext& request);
+};
+
 struct HTTP500Response : ContentResponseBlueprint
 {
   HTTP500Response(const RequestContext& request,
