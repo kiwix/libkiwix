@@ -15,6 +15,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <map>
 
 using namespace kiwix::testing;
@@ -2305,21 +2306,20 @@ void createZimFileWithLargeItem(const std::string& path,
 class ServerTestWithLargeItem : public ::testing::Test
 {
 protected:
-  static constexpr uint64_t ITEM_SIZE = 5000000000ULL;
-
-  const std::map<uint64_t, std::string> MARKERS {
-    { 2500000000ULL,      "beyond 2GB......" },
-    { 4500000000ULL,      "beyond 4GB......" },
-    { ITEM_SIZE - 16,     "end of the item." },
-  };
+  const char* const url = "/ROOT%23%3F/content/large_item/large.webm";
 
   std::string tmpDirPath;
   std::unique_ptr<ZimFileServer> zfs_;
 
   void SetUp() override {
     tmpDirPath = makeTmpDirectory();
+  }
+
+  void startServerWithLargeItem(uint64_t itemSize,
+                                const std::map<uint64_t, std::string>& markers)
+  {
     const std::string zimPath = tmpDirPath + "/large_item.zim";
-    createZimFileWithLargeItem(zimPath, ITEM_SIZE, MARKERS);
+    createZimFileWithLargeItem(zimPath, itemSize, markers);
     const ZimFileServer::FilePathCollection zimPaths{zimPath};
     zfs_.reset(new ZimFileServer(SERVER_PORT, ZimFileServer::DEFAULT_OPTIONS, zimPaths));
   }
@@ -2330,22 +2330,68 @@ protected:
   }
 };
 
+// The item is larger than 2GB (so that offsets in it don't fit in an int)
+// but smaller than 4GB, so that it can be read by libzim on all platforms,
+// 32-bit ones included.
 TEST_F(ServerTestWithLargeItem, ByteRangesBeyond2GB)
 {
-  const char url[] = "/ROOT%23%3F/content/large_item/large.webm";
+  const uint64_t ITEM_SIZE = 3000000000ULL;
+  startServerWithLargeItem(ITEM_SIZE, {
+    { 2500000000ULL,      "beyond 2GB......" },
+    { ITEM_SIZE - 16,     "end of the item." },
+  });
 
   {
     const auto p = zfs_->GET(url, { {"Range", "bytes=2500000000-2500000015"} } );
     EXPECT_EQ(206, p->status);
-    EXPECT_EQ("bytes 2500000000-2500000015/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("bytes 2500000000-2500000015/3000000000", p->get_header_value("Content-Range"));
     EXPECT_EQ("beyond 2GB......", p->body);
   }
 
   {
     const auto p = zfs_->GET(url, { {"Range", "bytes=2499999996-2500000005"} } );
     EXPECT_EQ(206, p->status);
-    EXPECT_EQ("bytes 2499999996-2500000005/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("bytes 2499999996-2500000005/3000000000", p->get_header_value("Content-Range"));
     EXPECT_EQ(std::string(4, '\0') + "beyond", p->body);
+  }
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=-16"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 2999999984-2999999999/3000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("end of the item.", p->body);
+  }
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=2999999990-"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 2999999990-2999999999/3000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ(" the item.", p->body);
+  }
+}
+
+TEST_F(ServerTestWithLargeItem, ByteRangesBeyond4GB)
+{
+  const uint64_t ITEM_SIZE = 5000000000ULL;
+
+  // libzim cannot read (even partially) an item whose size doesn't fit
+  // in size_t, i.e. an item larger than 4GB on 32-bit platforms.
+  if ( ITEM_SIZE > std::numeric_limits<size_t>::max() ) {
+    GTEST_SKIP() << "Items larger than 4GB cannot be read by libzim "
+                    "on platforms where size_t is 32-bit";
+  }
+
+  startServerWithLargeItem(ITEM_SIZE, {
+    { 2500000000ULL,      "beyond 2GB......" },
+    { 4500000000ULL,      "beyond 4GB......" },
+    { ITEM_SIZE - 16,     "end of the item." },
+  });
+
+  {
+    const auto p = zfs_->GET(url, { {"Range", "bytes=2500000000-2500000015"} } );
+    EXPECT_EQ(206, p->status);
+    EXPECT_EQ("bytes 2500000000-2500000015/5000000000", p->get_header_value("Content-Range"));
+    EXPECT_EQ("beyond 2GB......", p->body);
   }
 
   {
