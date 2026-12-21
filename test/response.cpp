@@ -58,7 +58,7 @@ removeCacheIds(R"(<!DOCTYPE html>
     <script type="module" src="/skin/i18n.js?cacheid=eca0b41c"></script>
     <script type="text/javascript" src="/skin/languages.js?cacheid=96e6ab18" defer></script>
     <script>
-      window.KIWIX_RESPONSE_TEMPLATE = "&lt;!DOCTYPE html&gt;\n&lt;html xmlns=&quot;http://www.w3.org/1999/xhtml&quot;&gt;\n  &lt;head&gt;\n    &lt;meta content=&quot;text/html;charset=UTF-8&quot; http-equiv=&quot;content-type&quot; /&gt;\n    &lt;title&gt;{{PAGE_TITLE}}&lt;/title&gt;\n{{#CSS_URL}}\n    &lt;link type=&quot;text/css&quot; href=&quot;{{{CSS_URL}}}&quot; rel=&quot;Stylesheet&quot; /&gt;\n{{/CSS_URL}}{{#KIWIX_RESPONSE_DATA}}    &lt;script type=&quot;module&quot; src=&quot;{{root}}/skin/i18n.js?cacheid=eca0b41c&quot;&gt;&lt;/script&gt;\n    &lt;script type=&quot;text/javascript&quot; src=&quot;{{root}}/skin/languages.js?cacheid=96e6ab18&quot; defer&gt;&lt;/script&gt;\n    &lt;script&gt;\n      window.KIWIX_RESPONSE_TEMPLATE = &quot;{{KIWIX_RESPONSE_TEMPLATE}}&quot;;\n      window.KIWIX_RESPONSE_DATA = {{{KIWIX_RESPONSE_DATA}}};\n    &lt;/script&gt;{{/KIWIX_RESPONSE_DATA}}\n  &lt;/head&gt;\n  &lt;body&gt;\n    &lt;h1&gt;{{PAGE_HEADING}}&lt;/h1&gt;\n{{#details}}\n    &lt;p&gt;\n      {{{p}}}\n    &lt;/p&gt;\n{{/details}}\n  &lt;/body&gt;\n&lt;/html&gt;\n";
+      window.KIWIX_RESPONSE_TEMPLATE = "&lt;!DOCTYPE html&gt;\n&lt;html xmlns=&quot;http://www.w3.org/1999/xhtml&quot;&gt;\n  &lt;head&gt;\n    &lt;meta content=&quot;text/html;charset=UTF-8&quot; http-equiv=&quot;content-type&quot; /&gt;\n    &lt;title&gt;{{PAGE_TITLE}}&lt;/title&gt;\n{{#CSS_URL}}\n    &lt;link type=&quot;text/css&quot; href=&quot;{{{CSS_URL}}}&quot; rel=&quot;Stylesheet&quot; /&gt;\n{{/CSS_URL}}{{#KIWIX_RESPONSE_DATA}}    &lt;script type=&quot;module&quot; src=&quot;{{root}}/skin/i18n.js?cacheid=eca0b41c&quot;&gt;&lt;/script&gt;\n    &lt;script type=&quot;text/javascript&quot; src=&quot;{{root}}/skin/languages.js?cacheid=96e6ab18&quot; defer&gt;&lt;/script&gt;\n    &lt;script&gt;\n      window.KIWIX_RESPONSE_TEMPLATE = &quot;{{KIWIX_RESPONSE_TEMPLATE}}&quot;;\n      window.KIWIX_RESPONSE_DATA = {{{KIWIX_RESPONSE_DATA}}};\n    &lt;/script&gt;{{/KIWIX_RESPONSE_DATA}}\n  &lt;/head&gt;\n  &lt;body&gt;\n    &lt;h1&gt;{{PAGE_HEADING}}&lt;/h1&gt;\n{{#details}}\n    &lt;p&gt;\n      {{{p}}}\n    &lt;/p&gt;\n{{/details}}\n{{#languageSuggestions}}\n    &lt;p&gt;\n      {{{heading}}}\n    &lt;/p&gt;\n    &lt;ul&gt;\n{{#links}}\n      &lt;li&gt;&lt;a href=&quot;{{href}}&quot;&gt;{{label}} ({{count}})&lt;/a&gt;&lt;/li&gt;\n{{/links}}\n    &lt;/ul&gt;\n{{/languageSuggestions}}  &lt;/body&gt;\n&lt;/html&gt;\n";
       window.KIWIX_RESPONSE_DATA = { "CSS_URL" : "/css/error.css", "PAGE_HEADING" : { "msgid" : "404-page-heading", "params" : { } }, "PAGE_TITLE" : { "msgid" : "404-page-title", "params" : { } }, "details" : [ { "p" : { "msgid" : "suggest-search", "params" : { "PATTERN" : "asdf", "SEARCH_URL" : "/search?q=asdf" } } } ], "root" : "" };
     </script>
   </head>
@@ -100,7 +100,7 @@ removeCacheIds(R"(<!DOCTYPE html>
     <script type="module" src="/skin/i18n.js?cacheid=eca0b41c"></script>
     <script type="text/javascript" src="/skin/languages.js?cacheid=96e6ab18" defer></script>
     <script>
-      window.KIWIX_RESPONSE_TEMPLATE = "&lt;!DOCTYPE html&gt;\n&lt;html xmlns=&quot;http://www.w3.org/1999/xhtml&quot;&gt;\n  &lt;head&gt;\n    &lt;meta content=&quot;text/html;charset=UTF-8&quot; http-equiv=&quot;content-type&quot; /&gt;\n    &lt;title&gt;{{PAGE_TITLE}}&lt;/title&gt;\n{{#CSS_URL}}\n    &lt;link type=&quot;text/css&quot; href=&quot;{{{CSS_URL}}}&quot; rel=&quot;Stylesheet&quot; /&gt;\n{{/CSS_URL}}{{#KIWIX_RESPONSE_DATA}}    &lt;script type=&quot;module&quot; src=&quot;{{root}}/skin/i18n.js?cacheid=eca0b41c&quot;&gt;&lt;/script&gt;\n    &lt;script type=&quot;text/javascript&quot; src=&quot;{{root}}/skin/languages.js?cacheid=96e6ab18&quot; defer&gt;&lt;/script&gt;\n    &lt;script&gt;\n      window.KIWIX_RESPONSE_TEMPLATE = &quot;{{KIWIX_RESPONSE_TEMPLATE}}&quot;;\n      window.KIWIX_RESPONSE_DATA = {{{KIWIX_RESPONSE_DATA}}};\n    &lt;/script&gt;{{/KIWIX_RESPONSE_DATA}}\n  &lt;/head&gt;\n  &lt;body&gt;\n    &lt;h1&gt;{{PAGE_HEADING}}&lt;/h1&gt;\n{{#details}}\n    &lt;p&gt;\n      {{{p}}}\n    &lt;/p&gt;\n{{/details}}\n  &lt;/body&gt;\n&lt;/html&gt;\n";
+      window.KIWIX_RESPONSE_TEMPLATE = "&lt;!DOCTYPE html&gt;\n&lt;html xmlns=&quot;http://www.w3.org/1999/xhtml&quot;&gt;\n  &lt;head&gt;\n    &lt;meta content=&quot;text/html;charset=UTF-8&quot; http-equiv=&quot;content-type&quot; /&gt;\n    &lt;title&gt;{{PAGE_TITLE}}&lt;/title&gt;\n{{#CSS_URL}}\n    &lt;link type=&quot;text/css&quot; href=&quot;{{{CSS_URL}}}&quot; rel=&quot;Stylesheet&quot; /&gt;\n{{/CSS_URL}}{{#KIWIX_RESPONSE_DATA}}    &lt;script type=&quot;module&quot; src=&quot;{{root}}/skin/i18n.js?cacheid=eca0b41c&quot;&gt;&lt;/script&gt;\n    &lt;script type=&quot;text/javascript&quot; src=&quot;{{root}}/skin/languages.js?cacheid=96e6ab18&quot; defer&gt;&lt;/script&gt;\n    &lt;script&gt;\n      window.KIWIX_RESPONSE_TEMPLATE = &quot;{{KIWIX_RESPONSE_TEMPLATE}}&quot;;\n      window.KIWIX_RESPONSE_DATA = {{{KIWIX_RESPONSE_DATA}}};\n    &lt;/script&gt;{{/KIWIX_RESPONSE_DATA}}\n  &lt;/head&gt;\n  &lt;body&gt;\n    &lt;h1&gt;{{PAGE_HEADING}}&lt;/h1&gt;\n{{#details}}\n    &lt;p&gt;\n      {{{p}}}\n    &lt;/p&gt;\n{{/details}}\n{{#languageSuggestions}}\n    &lt;p&gt;\n      {{{heading}}}\n    &lt;/p&gt;\n    &lt;ul&gt;\n{{#links}}\n      &lt;li&gt;&lt;a href=&quot;{{href}}&quot;&gt;{{label}} ({{count}})&lt;/a&gt;&lt;/li&gt;\n{{/links}}\n    &lt;/ul&gt;\n{{/languageSuggestions}}  &lt;/body&gt;\n&lt;/html&gt;\n";
       window.KIWIX_RESPONSE_DATA = { "CSS_URL" : "/css/error.css", "PAGE_HEADING" : { "msgid" : "404-page-heading", "params" : { } }, "PAGE_TITLE" : { "msgid" : "404-page-title", "params" : { } }, "details" : [ { "p" : { "msgid" : "suggest-search", "params" : { "PATTERN" : "asdf", "SEARCH_URL" : "/search?q=asdf" } } } ], "root" : "" };
     </script>
   </head>
@@ -140,6 +140,50 @@ TEST(HTTPErrorResponse, shouldNotAllowBreakingOutOfTheScriptTag) {
     ++count;
   }
   EXPECT_EQ(count, 3U) << content;
+}
+
+TEST(HTTPErrorResponse, shouldRenderLanguageSuggestions) {
+  const RequestContext req = makeHttpGetRequest("/search", {}, {});
+  HTTPErrorResponse errResp(req, MHD_HTTP_BAD_REQUEST,
+                            "400-page-title",
+                            "400-page-heading",
+                            "",
+                            /*includeKiwixResponseData=*/true);
+
+  errResp += nonParameterizedMessage("confusion-of-tongues");
+  errResp.setLanguageSuggestions({
+    { "/search?pattern=a&books.filter.lang=tur", "tur", 4 },
+    { "/search?pattern=a&books.filter.lang=eng", "eng", 3 }
+  });
+
+  EXPECT_EQ(removeCacheIds(getResponseContent(errResp)),
+removeCacheIds(R"(<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta content="text/html;charset=UTF-8" http-equiv="content-type" />
+    <title>Invalid request</title>
+    <script type="module" src="/skin/i18n.js?cacheid=eca0b41c"></script>
+    <script type="text/javascript" src="/skin/languages.js?cacheid=96e6ab18" defer></script>
+    <script>
+      window.KIWIX_RESPONSE_TEMPLATE = "&lt;!DOCTYPE html&gt;\n&lt;html xmlns=&quot;http://www.w3.org/1999/xhtml&quot;&gt;\n  &lt;head&gt;\n    &lt;meta content=&quot;text/html;charset=UTF-8&quot; http-equiv=&quot;content-type&quot; /&gt;\n    &lt;title&gt;{{PAGE_TITLE}}&lt;/title&gt;\n{{#CSS_URL}}\n    &lt;link type=&quot;text/css&quot; href=&quot;{{{CSS_URL}}}&quot; rel=&quot;Stylesheet&quot; /&gt;\n{{/CSS_URL}}{{#KIWIX_RESPONSE_DATA}}    &lt;script type=&quot;module&quot; src=&quot;{{root}}/skin/i18n.js?cacheid=eca0b41c&quot;&gt;&lt;/script&gt;\n    &lt;script type=&quot;text/javascript&quot; src=&quot;{{root}}/skin/languages.js?cacheid=96e6ab18&quot; defer&gt;&lt;/script&gt;\n    &lt;script&gt;\n      window.KIWIX_RESPONSE_TEMPLATE = &quot;{{KIWIX_RESPONSE_TEMPLATE}}&quot;;\n      window.KIWIX_RESPONSE_DATA = {{{KIWIX_RESPONSE_DATA}}};\n    &lt;/script&gt;{{/KIWIX_RESPONSE_DATA}}\n  &lt;/head&gt;\n  &lt;body&gt;\n    &lt;h1&gt;{{PAGE_HEADING}}&lt;/h1&gt;\n{{#details}}\n    &lt;p&gt;\n      {{{p}}}\n    &lt;/p&gt;\n{{/details}}\n{{#languageSuggestions}}\n    &lt;p&gt;\n      {{{heading}}}\n    &lt;/p&gt;\n    &lt;ul&gt;\n{{#links}}\n      &lt;li&gt;&lt;a href=&quot;{{href}}&quot;&gt;{{label}} ({{count}})&lt;/a&gt;&lt;/li&gt;\n{{/links}}\n    &lt;/ul&gt;\n{{/languageSuggestions}}  &lt;/body&gt;\n&lt;/html&gt;\n";
+      window.KIWIX_RESPONSE_DATA = { "CSS_URL" : false, "PAGE_HEADING" : { "msgid" : "400-page-heading", "params" : { } }, "PAGE_TITLE" : { "msgid" : "400-page-title", "params" : { } }, "details" : [ { "p" : { "msgid" : "confusion-of-tongues", "params" : { } } } ], "languageSuggestions" : { "heading" : { "msgid" : "search-in-one-language", "params" : { } }, "links" : [ { "count" : "4", "href" : "/search?pattern=a&books.filter.lang=tur", "label" : "tur" }, { "count" : "3", "href" : "/search?pattern=a&books.filter.lang=eng", "label" : "eng" } ] }, "root" : "" };
+    </script>
+  </head>
+  <body>
+    <h1>Invalid request</h1>
+    <p>
+      Two or more books in different languages would participate in search, which may lead to confusing results.
+    </p>
+    <p>
+      Search in one language:
+    </p>
+    <ul>
+      <li><a href="/search?pattern=a&amp;books.filter.lang=tur">tur (4)</a></li>
+      <li><a href="/search?pattern=a&amp;books.filter.lang=eng">eng (3)</a></li>
+    </ul>
+  </body>
+</html>
+)"));
 }
 
 TEST(ETag, defaultConstructed) {
