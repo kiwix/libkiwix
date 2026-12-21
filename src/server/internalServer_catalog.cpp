@@ -108,7 +108,12 @@ std::unique_ptr<Response> InternalServer::handle_catalog_v(const RequestContext&
         "application/opensearchdescription+xml"
     );
   } else if (url == "entry") {
-    const std::string entryId  = request.get_url_part(3);
+    std::string entryId;
+    try {
+      entryId = request.get_url_part(3);
+    } catch (const std::out_of_range&) {
+      return UrlNotFoundResponse(request);
+    }
     return handle_catalog_v_complete_entry(request, entryId);
   } else if (url == "entries") {
     return handle_catalog_v_entries(request, /*partial=*/false);
@@ -200,13 +205,22 @@ std::unique_ptr<Response> InternalServer::handle_catalog_v_illustration(const Re
   try {
     const auto bookId  = request.get_url_part(3);
     auto book = mp_library->getBookByIdThreadSafe(bookId);
-    auto size = request.get_argument<unsigned int>("size");
+
+    unsigned int size;
+    try {
+      size = request.get_argument<unsigned int>("size");
+    } catch (...) {
+      return HTTP400Response(request);
+    }
+
     auto illustration = book.getIllustration(size);
     return ContentResponse::build(
                illustration->getData(),
                illustration->getMimeType()
     );
-  } catch(...) {
+  } catch(const std::out_of_range&) {
+    return UrlNotFoundResponse(request);
+  } catch(const std::runtime_error&) {
     return UrlNotFoundResponse(request);
   }
 }
