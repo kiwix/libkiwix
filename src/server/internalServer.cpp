@@ -1221,6 +1221,30 @@ std::unique_ptr<Response> InternalServer::handle_random(const RequestContext& re
   }
 }
 
+namespace
+{
+
+// Returns the lowercased scheme of url the way a browser reads it: leading
+// C0 control characters and spaces are skipped, and tabs and newlines are
+// ignored (https://url.spec.whatwg.org/#concept-basic-url-parser).
+std::string getUrlScheme(const std::string& url)
+{
+  std::string scheme;
+  for (const char c : url) {
+    if (c == ':') {
+      return scheme;
+    }
+    const bool isLeadingBlank = scheme.empty() && static_cast<unsigned char>(c) <= ' ';
+    if (isLeadingBlank || c == '\t' || c == '\n' || c == '\r') {
+      continue;
+    }
+    scheme += (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
+  }
+  return "";
+}
+
+} // unnamed namespace
+
 std::unique_ptr<Response> InternalServer::handle_captured_external(const RequestContext& request)
 {
   std::string source = "";
@@ -1230,6 +1254,14 @@ std::unique_ptr<Response> InternalServer::handle_captured_external(const Request
 
   if (source.empty()) {
     return UrlNotFoundResponse(request);
+  }
+
+  // The page renders source as a clickable link, so refuse links that would
+  // run code or display arbitrary content in the kiwix-serve origin.
+  const std::string scheme = getUrlScheme(source);
+  if (scheme == "javascript" || scheme == "vbscript" || scheme == "data") {
+    return HTTP403Response(request)
+           + nonParameterizedMessage("forbidden-url-scheme");
   }
 
   return BlockExternalLinkResponse(request, m_root, source);
