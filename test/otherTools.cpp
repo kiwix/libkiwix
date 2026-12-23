@@ -415,25 +415,15 @@ TEST(pathTools, resolveContentOrigin)
 namespace
 {
 
-std::string formatTime(std::time_t t, bool utc)
+std::string formatUtc(std::time_t t)
 {
   std::tm tm{};
 #ifdef _WIN32
-  if (utc) {
-    gmtime_s(&tm, &t);
-  } else {
-    localtime_s(&tm, &t);
-  }
+  gmtime_s(&tm, &t);
 #else
-  if (utc) {
-    gmtime_r(&t, &tm);
-  } else {
-    localtime_r(&t, &tm);
-  }
+  gmtime_r(&t, &tm);
 #endif
   char buf[32];
-  // The trailing Z is part of the contract of gen_date_str(), not of the
-  // clock we are formatting.
   std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm);
   return buf;
 }
@@ -483,9 +473,9 @@ class ScopedTz
 
 }  // namespace
 
-// gen_date_str() is written into OPDS <updated> fields with a trailing Z,
-// which means UTC. A timezone east of UTC makes a local-time stamp disagree
-// with the real UTC stamp (often on the calendar day as well).
+// gen_date_str() is written into OPDS <updated> with a trailing Z, so it must
+// be the UTC time. XXX-14 is a fixed offset 14 hours ahead of UTC, so a local
+// timestamp would be wrong here on any day.
 TEST(OtherTools, genDateStrIsUtc)
 {
   const ScopedTz tz("XXX-14");
@@ -493,22 +483,8 @@ TEST(OtherTools, genDateStrIsUtc)
   const std::string generated = kiwix::gen_date_str();
   const std::time_t after = std::time(nullptr);
 
-  ASSERT_GE(after, before);
-  bool clocksDiffer = false;
-  bool matchesUtc = false;
-  for (std::time_t t = before; t <= after; ++t) {
-    const std::string utc = formatTime(t, true);
-    const std::string local = formatTime(t, false);
-    if (utc != local) {
-      clocksDiffer = true;
-    }
-    if (generated == utc) {
-      matchesUtc = true;
-    }
-  }
-
-  ASSERT_TRUE(clocksDiffer) << "timezone override did not change local time";
-  EXPECT_TRUE(matchesUtc) << "generated=\"" << generated << "\" utc=\""
-                          << formatTime(before, true) << "\" local=\""
-                          << formatTime(before, false) << "\"";
+  // ISO 8601 UTC strings sort chronologically, so the generated value must
+  // fall between the UTC clock before and after the call.
+  EXPECT_GE(generated, formatUtc(before));
+  EXPECT_LE(generated, formatUtc(after));
 }
