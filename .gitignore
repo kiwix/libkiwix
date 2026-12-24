@@ -1,6 +1,6 @@
 .idea/
 *.swp
-subprojects/googletest-release*
+subprojects/googletest-*
 *.class
 build/
 .vscode/
