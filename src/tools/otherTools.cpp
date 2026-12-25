@@ -299,13 +299,9 @@ std::string kiwix::gen_date_str()
   const std::time_t now = std::time(nullptr);
   std::tm tm{};
 #ifdef _WIN32
-  if (gmtime_s(&tm, &now) != 0) {
-    return "";
-  }
+  gmtime_s(&tm, &now);
 #else
-  if (gmtime_r(&now, &tm) == nullptr) {
-    return "";
-  }
+  gmtime_r(&now, &tm);
 #endif
 
   std::stringstream is;
