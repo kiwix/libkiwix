@@ -140,25 +140,25 @@ TEST(ManagerTest, reload)
 
   manager.reload({"./test/library.opds"});
   EXPECT_EQ(lib->getBooksIds(), (kiwix::Library::BookIdCollection{
-        "charlesray",
-        "inaccessiblezim",
         "raycharles",
-        "raycharles_uncategorized"
+        "raycharles_uncategorized",
+        "charlesray",
+        "inaccessiblezim"
   }));
 
   lib->removeBookById("raycharles");
   EXPECT_EQ(lib->getBooksIds(), (kiwix::Library::BookIdCollection{
+        "raycharles_uncategorized",
         "charlesray",
-        "inaccessiblezim",
-        "raycharles_uncategorized"
+        "inaccessiblezim"
   }));
 
   manager.reload({"./test/library.opds"});
   EXPECT_EQ(lib->getBooksIds(), kiwix::Library::BookIdCollection({
-        "charlesray",
-        "inaccessiblezim",
         "raycharles",
-        "raycharles_uncategorized"
+        "raycharles_uncategorized",
+        "charlesray",
+        "inaccessiblezim"
   }));
 }
 
@@ -251,10 +251,10 @@ TEST(ManagerTest, readFile)
     EXPECT_EQ(manager.writableLibraryPath, LIB_OPDS_ABS_PATH);
 
     EXPECT_EQ(lib->getBooksIds(), (kiwix::Library::BookIdCollection{
-          "charlesray",
-          "inaccessiblezim",
           "raycharles",
-          "raycharles_uncategorized"
+          "raycharles_uncategorized",
+          "charlesray",
+          "inaccessiblezim"
     }));
 
     kiwix::Book book = lib->getBookById("raycharles");

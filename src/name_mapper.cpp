@@ -20,12 +20,17 @@
 #include "name_mapper.h"
 #include "library.h"
 #include "tools/regexTools.h"
+#include <algorithm>
 #include <iostream>
 
 namespace kiwix {
 
 HumanReadableNameMapper::HumanReadableNameMapper(const kiwix::Library& library, bool withAlias) {
-  for (auto& bookId: library.filter(kiwix::Filter())) {
+  // If several books map to the same name then the one with the lowest id wins,
+  // regardless of the order in which the books were added to the library.
+  auto bookIds = library.filter(kiwix::Filter());
+  std::sort(bookIds.begin(), bookIds.end());
+  for (const auto& bookId: bookIds) {
     auto& currentBook = library.getBookById(bookId);
     auto bookName = currentBook.getHumanReadableIdFromPath();
     m_idToName[bookId] = bookName;

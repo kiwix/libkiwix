@@ -457,12 +457,19 @@ class Library: public std::enable_shared_from_this<Library>
   /**
    * Get all book ids of the books in the library.
    *
+   * The books are in the order in which they were added to the library. For a
+   * library filled from an OPDS feed this is the order of the feed.
+   * Adding a book that is already in the library moves it to the end, so
+   * that reading an updated feed results in the order of that feed.
+   *
    * @return A list of book ids.
    */
   BookIdCollection getBooksIds() const;
 
   /**
    * Filter the library and return the id of the keep elements.
+   *
+   * The books are in the same order as in getBooksIds().
    *
    * @param filter The filter to use.
    * @return The list of bookIds corresponding to the filter.
@@ -472,6 +479,9 @@ class Library: public std::enable_shared_from_this<Library>
   /**
    * Filter the library and return the ids of the kept books in the
    * requested order.
+   *
+   * With FilterResultOrder::UNSPECIFIED the order may differ from that of
+   * filter(filter).
    *
    * @param filter The filter to use.
    * @param order The order of the returned books.
@@ -542,6 +552,8 @@ private: // types
 private: // functions
   AttributeCounts getBookAttributeCounts(BookStrPropMemFn p) const;
   std::vector<std::string> getBookPropValueSet(BookStrPropMemFn p) const;
+  BookIdCollection getBooksIdsSortedById() const;
+  void sortByOrderOfAddition(BookIdCollection& bookIds) const;
   BookIdCollection filterViaBookDB(const Filter& filter, FilterResultOrder order) const;
   BookIdCollection sortedFilterViaBookDB(const Filter& filter) const;
   std::string getBestFromBookCollection(BookIdCollection books, const Bookmark& bookmark, MigrationMode migrationMode) const;
