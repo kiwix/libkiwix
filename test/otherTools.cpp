@@ -31,6 +31,7 @@
 #include "../src/tools/networkTools.h"
 
 #include <chrono>
+#include <ctime>
 #include <regex>
 #include <thread>
 
@@ -409,4 +410,81 @@ TEST(pathTools, resolveContentOrigin)
   ASSERT_EQ(origin.urlHost, "");
   ASSERT_EQ(origin.baseDir, "");
 }
+}
+
+namespace
+{
+
+std::string formatUtc(std::time_t t)
+{
+  std::tm tm{};
+#ifdef _WIN32
+  gmtime_s(&tm, &t);
+#else
+  gmtime_r(&t, &tm);
+#endif
+  char buf[32];
+  std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm);
+  return buf;
+}
+
+class ScopedTz
+{
+ public:
+  explicit ScopedTz(const char* tz)
+  {
+    const char* previous = std::getenv("TZ");
+    m_hadPrevious = previous != nullptr;
+    if (m_hadPrevious) {
+      m_previous = previous;
+    }
+#ifdef _WIN32
+    _putenv_s("TZ", tz);
+    _tzset();
+#else
+    setenv("TZ", tz, 1);
+    tzset();
+#endif
+  }
+
+  ~ScopedTz()
+  {
+#ifdef _WIN32
+    if (m_hadPrevious) {
+      _putenv_s("TZ", m_previous.c_str());
+    } else {
+      _putenv("TZ=");
+    }
+    _tzset();
+#else
+    if (m_hadPrevious) {
+      setenv("TZ", m_previous.c_str(), 1);
+    } else {
+      unsetenv("TZ");
+    }
+    tzset();
+#endif
+  }
+
+ private:
+  bool m_hadPrevious;
+  std::string m_previous;
+};
+
+}  // namespace
+
+// gen_date_str() is written into OPDS <updated> with a trailing Z, so it must
+// be the UTC time. XXX-14 is a fixed offset 14 hours ahead of UTC, so a local
+// timestamp would be wrong here on any day.
+TEST(OtherTools, genDateStrIsUtc)
+{
+  const ScopedTz tz("XXX-14");
+  const std::time_t before = std::time(nullptr);
+  const std::string generated = kiwix::gen_date_str();
+  const std::time_t after = std::time(nullptr);
+
+  // ISO 8601 UTC strings sort chronologically, so the generated value must
+  // fall between the UTC clock before and after the call.
+  EXPECT_GE(generated, formatUtc(before));
+  EXPECT_LE(generated, formatUtc(after));
 }
