@@ -650,18 +650,12 @@
     }
 
     function updateNavVisibilityState() {
-        const st = window.scrollY;
+        const st = Math.max(0, window.scrollY);
         const enableAutoHiding = document.body.clientWidth < 590;
-        if ((Math.abs(previousScrollTop - st) <= 5) || !enableAutoHiding)
+        if (enableAutoHiding && st > 0 && Math.abs(previousScrollTop - st) <= 5)
             return;
         const kiwixNav = document.querySelector('.kiwixNav');
-        if (st > previousScrollTop) {
-            kiwixNav.style.position = 'fixed';
-            kiwixNav.style.top = '-100%';
-        } else {
-            kiwixNav.style.position = 'sticky';
-            kiwixNav.style.top = '0';
-        }
+        kiwixNav.classList.toggle('kiwixNav--hidden', enableAutoHiding && st > previousScrollTop);
         previousScrollTop = st;
     }
 
