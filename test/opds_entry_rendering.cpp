@@ -59,8 +59,7 @@ Book createBook()
     /* Book::getCategory() only reflects a "_category:" tag/attribute      */ \
     /* resolved during XML/OPDS parsing - it is not derived on the fly    */ \
     /* from setTags(), so a manually-constructed Book always reports an   */ \
-    /* empty category here.                                              */ \
-    "    <category></category>\n" \
+    /* empty category here, which is omitted in the rendered OPDS entry.  */ \
     "    <tags>tag1;tag2;_category:wikipedia</tags>\n" \
     "    <articleCount>42</articleCount>\n" \
     "    <mediaCount>7</mediaCount>\n"
@@ -103,7 +102,6 @@ TEST(FullEntryOpdsTest, rendersTitleIdWhenSet)
     "    <name>some_name</name>\n"
     "    <flavour>nopic</flavour>\n"
     "    <kiwix:titleid>6f1d19d0-633f-087b-fb55-7ac324ff9baf</kiwix:titleid>\n"
-    "    <category></category>\n"
     "    <tags>tag1;tag2;_category:wikipedia</tags>\n"
     "    <articleCount>42</articleCount>\n"
     "    <mediaCount>7</mediaCount>\n"
@@ -134,7 +132,6 @@ std::string entryWithPopularity(const std::string& popularity)
     "    <name>some_name</name>\n"
     "    <flavour>nopic</flavour>\n"
     "    <kiwix:popularity>" + popularity + "</kiwix:popularity>\n"
-    "    <category></category>\n"
     "    <tags>tag1;tag2;_category:wikipedia</tags>\n"
     "    <articleCount>42</articleCount>\n"
     "    <mediaCount>7</mediaCount>\n"
@@ -394,7 +391,6 @@ TEST(FullEntryOpdsTest, rendersThumbnailLinkForBookIllustration)
     "    <language></language>\n"
     "    <name></name>\n"
     "    <flavour></flavour>\n"
-    "    <category></category>\n"
     "    <tags></tags>\n"
     "    <articleCount>0</articleCount>\n"
     "    <mediaCount>0</mediaCount>\n"
@@ -447,7 +443,6 @@ TEST(FullEntryOpdsTest, rendersIllustrationUrlDirectlyInFileDump)
     "    <language></language>\n"
     "    <name></name>\n"
     "    <flavour></flavour>\n"
-    "    <category></category>\n"
     "    <tags></tags>\n"
     "    <articleCount>0</articleCount>\n"
     "    <mediaCount>0</mediaCount>\n"
@@ -568,7 +563,6 @@ TEST(FullEntryOpdsTest, rendersMultipleBase64Thumbnails)
     "    <language></language>\n"
     "    <name></name>\n"
     "    <flavour></flavour>\n"
-    "    <category></category>\n"
     "    <tags></tags>\n"
     "    <articleCount>0</articleCount>\n"
     "    <mediaCount>0</mediaCount>\n"
@@ -621,7 +615,6 @@ TEST(FullEntryOpdsTest, rendersMixedLinkAndBase64ThumbnailsInFileDump)
     "    <language></language>\n"
     "    <name></name>\n"
     "    <flavour></flavour>\n"
-    "    <category></category>\n"
     "    <tags></tags>\n"
     "    <articleCount>0</articleCount>\n"
     "    <mediaCount>0</mediaCount>\n"
@@ -673,7 +666,6 @@ TEST(FullEntryOpdsTest, omitsDataUriThumbnailForEmbeddedOnlyIllustrationInLiveCa
     "    <language></language>\n"
     "    <name></name>\n"
     "    <flavour></flavour>\n"
-    "    <category></category>\n"
     "    <tags></tags>\n"
     "    <articleCount>0</articleCount>\n"
     "    <mediaCount>0</mediaCount>\n"
@@ -770,7 +762,6 @@ TEST(FullEntryOpdsTest, specialCharactersInBookMetadataAreEscaped)
     "    <language>eng</language>\n"
     "    <name>some_name</name>\n"
     "    <flavour>nopic</flavour>\n"
-    "    <category></category>\n"
     "    <tags>tag1;tag2;_category:wikipedia</tags>\n"
     "    <articleCount>42</articleCount>\n"
     "    <mediaCount>7</mediaCount>\n"
@@ -784,6 +775,27 @@ TEST(FullEntryOpdsTest, specialCharactersInBookMetadataAreEscaped)
     "    \n"
     "  </entry>\n"
   );
+}
+
+TEST(FullEntryOpdsTest, escapesXmlSpecialCharsInCategory)
+{
+  auto lib = Library::create();
+  Manager manager(lib);
+  const char sampleOpds[] = R"(
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>book-with-special-cat</id>
+    <title>Special Category Book</title>
+    <category>Science &amp; Technology &lt;Special&gt; &quot;Books&quot;</category>
+  </entry>
+</feed>
+)";
+  ASSERT_TRUE(manager.readOpds(sampleOpds, "/local/path/library.opds"));
+  const Book& book = lib->getBookById("book-with-special-cat");
+  ASSERT_EQ(book.getCategory(), "Science & Technology <Special> \"Books\"");
+
+  const auto xml = fullEntryOpds(book, "http://root.location", "", "book-with-special-cat");
+  EXPECT_NE(xml.find("    <category>Science &amp; Technology &lt;Special&gt; &quot;Books&quot;</category>\n"), std::string::npos);
 }
 
 #undef CORE_ENTRY_BODY

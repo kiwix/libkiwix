@@ -7,8 +7,8 @@
     <name>{{name}}</name>
     <flavour>{{flavour}}</flavour>{{#title_id}}
     <kiwix:titleid>{{title_id}}</kiwix:titleid>{{/title_id}}{{#popularity}}
-    <kiwix:popularity>{{popularity}}</kiwix:popularity>{{/popularity}}
-    <category>{{category}}</category>
+    <kiwix:popularity>{{popularity}}</kiwix:popularity>{{/popularity}}{{#category}}
+    <category>{{category}}</category>{{/category}}
     <tags>{{tags}}</tags>
     <articleCount>{{article_count}}</articleCount>
     <mediaCount>{{media_count}}</mediaCount>{{#has_digests}}
