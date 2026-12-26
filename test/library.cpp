@@ -1405,6 +1405,42 @@ TEST_F(LibraryTest, removeBooksNotUpdatedSince)
   );
 };
 
+TEST(LibraryOrderTest, booksAreInTheOrderOfAddition)
+{
+  typedef kiwix::Library::BookIdCollection BookIdCollection;
+
+  auto lib = kiwix::Library::create();
+  const auto addBook = [&lib](const std::string& id,
+                              const std::string& title,
+                              const std::string& lang) {
+    kiwix::Book book;
+    book.setId(id);
+    book.setTitle(title);
+    book.setLanguage(lang);
+    lib->addBook(book);
+  };
+
+  addBook("d", "Wiki two",   "eng");
+  addBook("a", "Wiki three", "fra");
+  addBook("c", "Other",      "eng");
+  addBook("b", "Wiki wiki",  "eng");
+
+  EXPECT_EQ(lib->getBooksIds(), BookIdCollection({"d", "a", "c", "b"}));
+  EXPECT_EQ(lib->filter(kiwix::Filter()), BookIdCollection({"d", "a", "c", "b"}));
+  EXPECT_EQ(lib->filter(kiwix::Filter().lang("eng")), BookIdCollection({"d", "c", "b"}));
+  // The books matching a query aren't ordered by relevance
+  EXPECT_EQ(lib->filter(kiwix::Filter().query("wiki")), BookIdCollection({"d", "a", "b"}));
+
+  // A book that is added again moves to the end
+  addBook("d", "Wiki two", "eng");
+  EXPECT_EQ(lib->getBooksIds(), BookIdCollection({"a", "c", "b", "d"}));
+
+  lib->removeBookById("a");
+  EXPECT_EQ(lib->getBooksIds(), BookIdCollection({"c", "b", "d"}));
+  addBook("a", "Wiki three", "fra");
+  EXPECT_EQ(lib->getBooksIds(), BookIdCollection({"c", "b", "d", "a"}));
+}
+
 TEST(LibrarySortTest, sortByPopularity)
 {
   typedef kiwix::Library::BookIdCollection BookIdCollection;

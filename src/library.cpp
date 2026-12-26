@@ -551,6 +551,15 @@ const std::vector<kiwix::Bookmark> Library::getBookmarks(bool onlyValidBookmarks
 
 Library::BookIdCollection Library::getBooksIds() const
 {
+  // No book may be removed before the ids are sorted
+  std::lock_guard<std::recursive_mutex> lock(m_mutex);
+  auto bookIds = getBooksIdsSortedById();
+  sortByOrderOfAddition(bookIds);
+  return bookIds;
+}
+
+Library::BookIdCollection Library::getBooksIdsSortedById() const
+{
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   BookIdCollection bookIds;
 
@@ -800,7 +809,7 @@ Library::BookIdCollection Library::filterViaBookDB(const Filter& filter, FilterR
   const auto query = buildXapianQuery(filter);
 
   if ( willSelectEverything(query) )
-    return getBooksIds();
+    return getBooksIdsSortedById();
 
   std::lock_guard<std::recursive_mutex> lock(m_mutex);
   Xapian::Enquire enquire(*m_bookDB);
@@ -851,7 +860,11 @@ Library::sortedFilterViaBookDB(const Filter& filter) const
 
 Library::BookIdCollection Library::filter(const Filter& filter) const
 {
-  return this->filter(filter, FilterResultOrder::UNSPECIFIED);
+  // No book may be removed before the ids are sorted
+  std::lock_guard<std::recursive_mutex> lock(m_mutex);
+  auto bookIds = this->filter(filter, FilterResultOrder::UNSPECIFIED);
+  sortByOrderOfAddition(bookIds);
+  return bookIds;
 }
 
 Library::BookIdCollection Library::filter(const Filter& filter, FilterResultOrder order) const
@@ -892,6 +905,17 @@ void sortByKeys(Library::BookIdCollection& bookIds,
 }
 
 } // unnamed namespace
+
+void Library::sortByOrderOfAddition(BookIdCollection& bookIds) const
+{
+  std::vector<Revision> keys;
+  keys.reserve(bookIds.size());
+  for (const auto& id : bookIds) {
+    // Each call of addBook() results in a new revision of the library
+    keys.push_back(m_books.at(id).lastUpdatedRevision);
+  }
+  sortByKeys(bookIds, keys, /*ascending=*/true);
+}
 
 void Library::sort(BookIdCollection& bookIds, supportedListSortBy sort, bool ascending) const
 {

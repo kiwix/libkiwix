@@ -35,6 +35,8 @@ const LibraryBook libraryBooks[] = {
   { "05-b",          "zero_five-b.zim",         "zero_five" },
   { "06+",           "zërô + SIX.zim",          "" },
   { "06plus",        "zero_plus_six.zim",       "" },
+  // These two aren't in the order of their ids on purpose: the book with the
+  // lowest id must win regardless of the order in the library
   { "07-super",      "zero_seven.zim",          "" },
   { "07-sub",        SUBDIR "zero_seven.zim",   "" },
   { "08-2026-07a",   "zero_eight_2026-07a.zim", "" },
