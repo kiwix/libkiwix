@@ -15,6 +15,7 @@ tests = [
     'opds_entry_rendering',
     'libxml_dumper',
     'opds_dumper',
+    'html_dumper',
     'server_helper',
     'lrucache',
     'i18n',
