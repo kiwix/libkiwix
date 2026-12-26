@@ -374,3 +374,32 @@ TEST(ItemChunk, positionBeyondTheEndOfTheItem) {
   EXPECT_EQ(0U, getItemChunk(20077, 20000, 1000, 16384).size);
   EXPECT_EQ(0U, getItemChunk(3000000000ULL, 2500000000ULL, 600000000ULL, 16384).size);
 }
+
+
+TEST(HTTPErrorResponse, badRequestEscapesDisplayedPath)
+{
+  const auto request = makeHttpGetRequest(
+      "/catalog/v3/entries/<probe>", {}, {{"count", "abc"}});
+
+  HTTP400Response response(request);
+  const auto html = getResponseContent(response);
+
+  const auto body = html.find("<body>");
+  ASSERT_NE(body, std::string::npos);
+  EXPECT_EQ(html.find("<probe>"), std::string::npos);
+  EXPECT_NE(html.find("&lt;probe&gt;", body), std::string::npos);
+}
+
+TEST(HTTPErrorResponse, badRequestEscapesEncodedPath)
+{
+  const auto request = makeHttpGetRequest(
+      "/catalog/v3/entries/%3Cprobe%3E", {}, {{"count", "abc"}});
+
+  HTTP400Response response(request);
+  const auto html = getResponseContent(response);
+
+  const auto body = html.find("<body>");
+  ASSERT_NE(body, std::string::npos);
+  EXPECT_EQ(html.find("<probe>"), std::string::npos);
+  EXPECT_NE(html.find("%3Cprobe%3E", body), std::string::npos);
+}

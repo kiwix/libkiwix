@@ -27,6 +27,8 @@
 #include <map>
 #include <vector>
 #include <stdexcept>
+#include <type_traits>
+#include <cmath>
 
 #include "byte_range.h"
 #include "../tools/stringTools.h"
@@ -52,6 +54,14 @@ enum class RequestMethod {
 
 class KeyError : public std::runtime_error {};
 class IndexError: public std::runtime_error {};
+
+class InvalidQueryParameter : public std::runtime_error {
+  public:
+    explicit InvalidQueryParameter(const std::string& name)
+      : std::runtime_error(
+          "Invalid value for query parameter " + name + ".")
+    {}
+};
 
 
 class RequestContext {
@@ -83,11 +93,40 @@ class RequestContext {
     }
 
     template<class T>
+    bool get_optional_argument(const std::string& name, T& value) const
+    {
+      const auto it = arguments.find(name);
+      if (it == arguments.end()) {
+        return false;
+      }
+
+      const auto& rawValue = it->second.front();
+
+      // Preserve empty optional numeric parameters for OpenSearch clients.
+      if constexpr (std::is_arithmetic_v<T>) {
+        if (rawValue.empty()) {
+          return false;
+        }
+      }
+
+      try {
+        const auto parsed = extractFromString<T>(rawValue);
+        if constexpr (std::is_floating_point_v<T>) {
+          if (!std::isfinite(parsed)) {
+            throw InvalidQueryParameter(name);
+          }
+        }
+        value = parsed;
+      } catch (const std::invalid_argument&) {
+        throw InvalidQueryParameter(name);
+      }
+      return true;
+    }
+
+    template<class T>
     T get_optional_param(const std::string& name, T default_value) const
     {
-      try {
-        return get_argument<T>(name);
-      } catch (...) {}
+      get_optional_argument(name, default_value);
       return default_value;
     }
 

@@ -1,3 +1,5 @@
+#include "../src/server/request_context.h"
+#include <limits>
 
 #include <mustache.hpp>
 #include "gtest/gtest.h"
@@ -211,5 +213,116 @@ TEST(SearchRenderer, buildPagination) {
       {"19", 180, false},
       {"20", 190, true}
     }).isEqual(*pagination.get("pages")));
+  }
+}
+
+
+
+TEST(RequestContext, optionalArgumentDefaults)
+{
+  const kiwix::RequestContext request(
+      "/search", 0, "GET", "1.1", {},
+      {{"empty", ""}, {"bare", nullptr}, {"zero", "0"}});
+
+  unsigned value = 42;
+
+  EXPECT_FALSE(request.get_optional_argument("missing", value));
+  EXPECT_EQ(value, 42u);
+
+  EXPECT_FALSE(request.get_optional_argument("empty", value));
+  EXPECT_EQ(value, 42u);
+
+  EXPECT_FALSE(request.get_optional_argument("bare", value));
+  EXPECT_EQ(value, 42u);
+
+  EXPECT_EQ(request.get_optional_param("missing", 10u), 10u);
+  EXPECT_EQ(request.get_optional_param("empty", 10u), 10u);
+
+  EXPECT_TRUE(request.get_optional_argument("zero", value));
+  EXPECT_EQ(value, 0u);
+
+  EXPECT_EQ(request.get_optional_param(
+      "empty", std::string("default")), "");
+}
+
+TEST(RequestContext, optionalArgumentBoundaries)
+{
+  const auto maxValue =
+      std::to_string(std::numeric_limits<unsigned>::max());
+  const auto overflow = maxValue + "0";
+
+  const kiwix::RequestContext request(
+      "/search", 0, "GET", "1.1", {},
+      {
+        {"maximum", maxValue.c_str()},
+        {"overflow", overflow.c_str()},
+        {"fraction", "0.1"},
+        {"suffix", "297mm"},
+        {"whitespace", " "},
+        {"negative", "-1"}
+      });
+
+  EXPECT_EQ(request.get_optional_param("maximum", 0u),
+            std::numeric_limits<unsigned>::max());
+
+  for (const auto& name : {
+      "overflow", "fraction", "suffix", "whitespace"
+  }) {
+    SCOPED_TRACE(name);
+
+    unsigned value = 42;
+
+    EXPECT_THROW(
+        request.get_optional_argument(name, value),
+        kiwix::InvalidQueryParameter);
+
+    EXPECT_EQ(value, 42u);
+  }
+
+  EXPECT_EQ(request.get_optional_param("negative", 0L), -1L);
+}
+
+TEST(RequestContext, optionalArgumentDuplicateValues)
+{
+  const kiwix::RequestContext request(
+      "/search", 0, "GET", "1.1", {},
+      {
+        {"validFirst", "5"},
+        {"validFirst", "invalid"},
+        {"invalidFirst", "invalid"},
+        {"invalidFirst", "5"},
+        {"emptyFirst", ""},
+        {"emptyFirst", "5"}
+      });
+
+  EXPECT_EQ(request.get_optional_param("validFirst", 10u), 5u);
+
+  EXPECT_THROW(
+      request.get_optional_param("invalidFirst", 10u),
+      kiwix::InvalidQueryParameter);
+
+  EXPECT_EQ(request.get_optional_param("emptyFirst", 10u), 10u);
+}
+
+
+TEST(RequestContext, optionalFloatingPointArguments)
+{
+  const kiwix::RequestContext request(
+      "/search", 0, "GET", "1.1", {},
+      {
+        {"decimal", "-12.5"},
+        {"scientific", "1e2"},
+        {"nan", "nan"},
+        {"infinity", "inf"},
+        {"overflow", "1e100"}
+      });
+
+  EXPECT_FLOAT_EQ(request.get_optional_param("decimal", 0.0f), -12.5f);
+  EXPECT_FLOAT_EQ(request.get_optional_param("scientific", 0.0f), 100.0f);
+
+  for (const auto& name : {"nan", "infinity", "overflow"}) {
+    SCOPED_TRACE(name);
+    EXPECT_THROW(request.get_optional_param(name, 0.0f),
+                 kiwix::InvalidQueryParameter);
   }
 }
