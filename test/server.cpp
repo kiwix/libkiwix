@@ -76,7 +76,7 @@ const ResourceCollection resources200Compressible{
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/index.css" },
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.css?cacheid=2693d68c" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/index.js" },
-  { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.js?cacheid=31b3c604" },
+  { STATIC_CONTENT,  "/ROOT%23%3F/skin/index.js?cacheid=0b84bb8d" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/iso6391To3.js" },
   { STATIC_CONTENT,  "/ROOT%23%3F/skin/iso6391To3.js?cacheid=ecde2bb3" },
   { DYNAMIC_CONTENT, "/ROOT%23%3F/skin/isotope.pkgd.min.js" },
@@ -372,7 +372,7 @@ R"EXPECTEDRESULT(      href="/ROOT%23%3F/skin/kiwix.css?cacheid=b4e29e64"
     <script type="text/javascript" src="/ROOT%23%3F/skin/languages.js?cacheid=96e6ab18" defer></script>
     <script src="/ROOT%23%3F/skin/isotope.pkgd.min.js?cacheid=2e48d392" defer></script>
     <script src="/ROOT%23%3F/skin/iso6391To3.js?cacheid=ecde2bb3"></script>
-    <script type="text/javascript" src="/ROOT%23%3F/skin/index.js?cacheid=31b3c604" defer></script>
+    <script type="text/javascript" src="/ROOT%23%3F/skin/index.js?cacheid=0b84bb8d" defer></script>
         <img src="/ROOT%23%3F/skin/feed.svg?cacheid=055b333f"
         <img src="/ROOT%23%3F/skin/langSelector.svg?cacheid=00b59961"
 )EXPECTEDRESULT"
@@ -393,8 +393,8 @@ R"EXPECTEDRESULT(    background-image: url('../skin/search-icon.svg?cacheid=b10a
 R"EXPECTEDRESULT(                  <img src="${root}/skin/download-white.svg?cacheid=079ab989">
                     <img src="${root}/skin/copy.svg?cacheid=a8b7416a" alt="" />
                                 <img src="${root}/skin/download.svg?cacheid=6a74ab00" alt="${$t("direct-download-alt-text")}" />
-                                <img src="${root}/skin/magnet.svg?cacheid=8c5afb9e" alt="${$t("magnet-alt-text")}" />
                                 <img src="${root}/skin/bittorrent.svg?cacheid=2eab2a6b" alt="${$t("torrent-download-alt-text")}" />
+                                <img src="${root}/skin/magnet.svg?cacheid=8c5afb9e" alt="${$t("magnet-alt-text")}" />
 )EXPECTEDRESULT"
     },
     {
