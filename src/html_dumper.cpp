@@ -1,4 +1,5 @@
 #include "html_dumper.h"
+#include "tools/stringTools.h"
 #include "libkiwix-resources.h"
 #include "tools/otherTools.h"
 #include "tools.h"
@@ -88,6 +89,8 @@ std::string HTMLDumper::dumpPlainHTML(kiwix::Filter filter) const
     if (language.get("lang_code")->string_value() == filter.getLang()) {
       language["selected"] = true;
     }
+    const auto langSelfName = language.get("lang_self_name")->string_value();
+    language["lang_self_name"] = kiwix::ucFirst(langSelfName);
   }
 
   for ( const auto& bookId : filteredBooks ) {
