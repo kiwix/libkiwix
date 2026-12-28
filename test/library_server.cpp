@@ -64,7 +64,7 @@ protected:
   EXPECT_EQ(maskVariableOPDSFeedData(r->body), EXPECTED_OUTPUT); \
   }
 
-INSTANTIATE_TEST_CASE_P(ByCatalogEndpointVersion, LibraryServerTest,
+INSTANTIATE_TEST_SUITE_P(ByCatalogEndpointVersion, LibraryServerTest,
     ::testing::Values("v2", "v3"));
 
 TEST_P(LibraryServerTest, catalog_root)
