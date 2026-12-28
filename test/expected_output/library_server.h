@@ -231,10 +231,10 @@ ExpectedOutputRegistry::ExpectedOutputRegistry()
   "        <div class=\"kiwixNav__select\">\n" \
   "          <select name=\"lang\" id=\"languageFilter\" class='kiwixNav__kiwixFilter filter' form=\"kiwixSearchForm\">\n" \
   "            <option value=\"\" selected>All languages</option>\n" \
-  "            <option value=\"cat\">català</option>\n" \
+  "            <option value=\"cat\">Català</option>\n" \
   "            <option value=\"eng\"" SELECTED_ENG ">English</option>\n" \
-  "            <option value=\"fra\">français</option>\n" \
-  "            <option value=\"rus\">русский</option>\n" \
+  "            <option value=\"fra\">Français</option>\n" \
+  "            <option value=\"rus\">Русский</option>\n" \
   "          </select>\n" \
   "        </div>\n" \
   "        <div class=\"kiwixNav__select\">\n" \
