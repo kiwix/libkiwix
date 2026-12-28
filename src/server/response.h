@@ -23,6 +23,7 @@
 
 #include <string>
 #include <map>
+#include <vector>
 
 #include <mustache.hpp>
 #include "byte_range.h"
@@ -152,6 +153,14 @@ struct NewHTTP404Response : ContentResponseBlueprint
                      const std::string& urlPath);
 };
 
+// Link to the same search in one language
+struct LanguageSuggestion
+{
+  std::string href;
+  std::string label;
+  size_t bookCount;
+};
+
 struct HTTPErrorResponse : ContentResponseBlueprint
 {
   HTTPErrorResponse(const RequestContext& request,
@@ -163,6 +172,7 @@ struct HTTPErrorResponse : ContentResponseBlueprint
 
   HTTPErrorResponse& operator+(const ParameterizedMessage& errorDetails);
   HTTPErrorResponse& operator+=(const ParameterizedMessage& errorDetails);
+  HTTPErrorResponse& setLanguageSuggestions(const std::vector<LanguageSuggestion>& suggestions);
 };
 
 struct HTTP404Response : HTTPErrorResponse

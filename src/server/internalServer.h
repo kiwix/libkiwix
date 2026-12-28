@@ -162,6 +162,9 @@ class InternalServer {
     std::pair<std::string, Library::BookIdSet> selectBooks(const RequestContext& r) const;
     SearchInfo getSearchInfo(const RequestContext& r) const;
 
+    std::vector<LanguageSuggestion> getLanguageSuggestions(const RequestContext& request,
+                                                           const Library::BookIdSet& bookIds) const;
+
     bool isLocallyCustomizedResource(const std::string& url) const;
 
     std::string getLibraryId() const;

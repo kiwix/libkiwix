@@ -476,6 +476,28 @@ HTTPErrorResponse& HTTPErrorResponse::operator+=(const ParameterizedMessage& det
   return *this + details;
 }
 
+HTTPErrorResponse& HTTPErrorResponse::setLanguageSuggestions(const std::vector<LanguageSuggestion>& suggestions)
+{
+  // Without suggestions the template section is not rendered at all
+  if ( suggestions.empty() ) {
+    return *this;
+  }
+
+  Data::List links;
+  for ( const auto& s : suggestions ) {
+    links.push_back(Data::Object{
+      {"href",  Data(s.href)},
+      {"label", Data(s.label)},
+      {"count", Data(std::to_string(s.bookCount))}
+    });
+  }
+
+  (*m_data)["languageSuggestions"] = Data::Object{
+    {"heading", Data::fromMsgId("search-in-one-language")},
+    {"links",   Data(links)}
+  };
+  return *this;
+}
 
 HTTP400Response::HTTP400Response(const RequestContext& request)
   : HTTPErrorResponse(request,

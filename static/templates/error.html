@@ -19,5 +19,14 @@
       {{{p}}}
     </p>
 {{/details}}
-  </body>
+{{#languageSuggestions}}
+    <p>
+      {{{heading}}}
+    </p>
+    <ul>
+{{#links}}
+      <li><a href="{{href}}">{{label}} ({{count}})</a></li>
+{{/links}}
+    </ul>
+{{/languageSuggestions}}  </body>
 </html>

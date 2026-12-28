@@ -1574,7 +1574,9 @@ TEST(LibForServerSearchTest, searchResults)
 std::string invalidRequestErrorHtml(std::string url,
                                     std::string errorMsgId,
                                     std::string errorMsgParamsJSON,
-                                    std::string errorText)
+                                    std::string errorText,
+                                    std::string languageSuggestionsJSON = "",
+                                    std::string languageSuggestionsHtml = "")
 {
   return R"(<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
@@ -1585,7 +1587,7 @@ std::string invalidRequestErrorHtml(std::string url,
     <script type="text/javascript" src="/ROOT%23%3F/skin/languages.js?cacheid=96e6ab18" defer></script>
     <script>
       window.KIWIX_RESPONSE_TEMPLATE = )" + ERROR_HTML_TEMPLATE_JS_STRING + R"(;
-      window.KIWIX_RESPONSE_DATA = { "CSS_URL" : false, "PAGE_HEADING" : { "msgid" : "400-page-heading", "params" : { } }, "PAGE_TITLE" : { "msgid" : "400-page-title", "params" : { } }, "details" : [ { "p" : { "msgid" : "invalid-request", "params" : { "url" : ")" + url + R"(" } } }, { "p" : { "msgid" : ")" + errorMsgId + R"(", "params" : )" + errorMsgParamsJSON + R"( } } ], "root" : "/ROOT%23%3F" };
+      window.KIWIX_RESPONSE_DATA = { "CSS_URL" : false, "PAGE_HEADING" : { "msgid" : "400-page-heading", "params" : { } }, "PAGE_TITLE" : { "msgid" : "400-page-title", "params" : { } }, "details" : [ { "p" : { "msgid" : "invalid-request", "params" : { "url" : ")" + url + R"(" } } }, { "p" : { "msgid" : ")" + errorMsgId + R"(", "params" : )" + errorMsgParamsJSON + R"( } } ], )" + languageSuggestionsJSON + R"("root" : "/ROOT%23%3F" };
     </script>
   </head>
   <body>
@@ -1596,19 +1598,52 @@ std::string invalidRequestErrorHtml(std::string url,
     <p>
       )" + errorText + R"(
     </p>
-  </body>
+)" + languageSuggestionsHtml + R"(  </body>
 </html>
 )";
 }
 
 const char CONFUSION_OF_TONGUES_ERROR_TEXT[] = "Two or more books in different languages would participate in search, which may lead to confusing results.";
 
-std::string expectedConfusionOfTonguesErrorHtml(std::string url)
+struct ExpectedLangLink
 {
+  std::string query; // query string of the link (after "/search?")
+  std::string label;
+  std::string count;
+};
+
+std::string expectedConfusionOfTonguesErrorHtml(std::string url,
+                                                std::vector<ExpectedLangLink> links = {})
+{
+  std::string json, html;
+  if ( !links.empty() ) {
+    std::string jsonLinks, htmlLinks;
+    for ( const auto& l : links ) {
+      const std::string href = "/ROOT%23%3F/search?" + l.query;
+      std::string escapedHref;
+      for ( char c : href ) {
+        escapedHref += (c == '&') ? std::string("&amp;") : std::string(1, c);
+      }
+      if ( !jsonLinks.empty() ) {
+        jsonLinks += ", ";
+      }
+      jsonLinks += R"({ "count" : ")" + l.count + R"(", "href" : ")" + href
+                 + R"(", "label" : ")" + l.label + R"(" })";
+      htmlLinks += R"(      <li><a href=")" + escapedHref + R"(">)"
+                 + l.label + " (" + l.count + ")</a></li>\n";
+    }
+    json = R"("languageSuggestions" : { "heading" : { "msgid" : "search-in-one-language", "params" : { } }, "links" : [ )"
+         + jsonLinks + " ] }, ";
+    html = "    <p>\n      Search in one language:\n    </p>\n    <ul>\n"
+         + htmlLinks + "    </ul>\n";
+  }
+
   return invalidRequestErrorHtml(url,
     /* errorMsgId */             "confusion-of-tongues",
     /* errorMsgParamsJSON */     "{ }",
-    /* errorText */              CONFUSION_OF_TONGUES_ERROR_TEXT
+    /* errorText */              CONFUSION_OF_TONGUES_ERROR_TEXT,
+    /* languageSuggestionsJSON */ json,
+    /* languageSuggestionsHtml */ html
   );
 }
 
@@ -1623,10 +1658,23 @@ std::string expectedConfusionOfTonguesErrorXml(std::string url)
 
 TEST(ServerSearchTest, searchInMultilanguageBookSetIsDenied)
 {
-  const std::string testQueries[] = {
-      "pattern=towerofbabel",
-      "pattern=babylon&books.filter.maxsize=1000000",
-      "pattern=baby&books.id=" RAYCHARLESZIMID "&books.id=" EXAMPLEZIMID,
+  const struct {
+    std::string query;
+    std::vector<ExpectedLangLink> links;
+  } testCases[] = {
+    { "pattern=towerofbabel",
+      { { "pattern=towerofbabel&books.filter.lang=en",  "en",  "2" },
+        { "pattern=towerofbabel&books.filter.lang=eng", "eng", "1" } } },
+
+    { "pattern=babylon&books.filter.maxsize=1000000",
+      { { "books.filter.maxsize=1000000&pattern=babylon&books.filter.lang=en",  "en",  "2" },
+        { "books.filter.maxsize=1000000&pattern=babylon&books.filter.lang=eng", "eng", "1" } } },
+
+    // books.filter.lang has no effect on books selected by id: no links
+    { "pattern=baby&books.id=" RAYCHARLESZIMID "&books.id=" EXAMPLEZIMID, {} },
+
+    // Same for books selected by name
+    { "pattern=baby&books.name=zimfile&books.name=example", {} },
   };
 
   // The default limit on the number of books in a multi-zim search is 3
@@ -1637,19 +1685,19 @@ TEST(ServerSearchTest, searchInMultilanguageBookSetIsDenied)
   };
 
   ZimFileServer zfs(SERVER_PORT, ZimFileServer::DEFAULT_OPTIONS, ZIMFILES);
-  for ( const auto& q : testQueries ) {
+  for ( const auto& tc : testCases ) {
     {
       // HTML mode
-      const std::string url = "/ROOT%23%3F/search?" + q;
+      const std::string url = "/ROOT%23%3F/search?" + tc.query;
       const auto r = zfs.GET(url.c_str());
       const TestContext ctx{ {"url", url} };
       EXPECT_EQ(r->status, 400) << ctx;
-      EXPECT_EQ(r->body, expectedConfusionOfTonguesErrorHtml(url)) << ctx;
+      EXPECT_EQ(r->body, expectedConfusionOfTonguesErrorHtml(url, tc.links)) << ctx;
     }
 
     {
       // XML mode
-      const std::string url = "/ROOT%23%3F/search?" + q + "&format=xml";
+      const std::string url = "/ROOT%23%3F/search?" + tc.query + "&format=xml";
       const auto r = zfs.GET(url.c_str());
       const TestContext ctx{ {"url", url} };
       EXPECT_EQ(r->status, 400) << ctx;
