@@ -18,7 +18,9 @@
  */
 
 #include "gtest/gtest.h"
+#include <future>
 #include <string>
+#include <vector>
 
 
 #include "../src/tools/regexTools.h"
@@ -44,6 +46,37 @@ TEST(MatchRegex, match)
 TEST(MatchRegex, nomatch)
 {
   EXPECT_FALSE(matchRegex("abcdefghijklmnopqrstuvwxyz", "vu"));
+}
+
+TEST(MatchRegex, concurrentCacheAccess)
+{
+  std::vector<std::future<bool>> workers;
+  for (int worker = 0; worker < 8; ++worker) {
+    workers.emplace_back(std::async(std::launch::async, [worker] {
+      for (int i = 0; i < 100; ++i) {
+        auto word = "word" + std::to_string((i + worker) % 100);
+        if (!matchRegex(word, word + "$"))
+          return false;
+      }
+      return true;
+    }));
+  }
+  for (auto& worker : workers)
+    EXPECT_TRUE(worker.get());
+}
+
+TEST(MatchRegex, invalidPattern)
+{
+  EXPECT_THROW(matchRegex("text", "["), std::invalid_argument);
+  EXPECT_THROW(matchRegex("text", "["), std::invalid_argument);
+  EXPECT_THROW(replaceRegex("text", "replacement", "["), std::invalid_argument);
+}
+
+TEST(Regex, utf8PatternsAndReplacement)
+{
+  EXPECT_TRUE(matchRegex(u8"café", u8"CAFÉ"));
+  EXPECT_FALSE(matchRegex(u8"café", u8"thé"));
+  EXPECT_EQ(replaceRegex(u8"café café", u8"茶", u8"café"), u8"茶 茶");
 }
 
 TEST(ReplaceRegex, beginning)
