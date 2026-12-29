@@ -16,7 +16,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston,
  * MA 02110-1301, USA.
  */
-
+#include <unordered_set>
 #include "internalServer.h"
 
 #ifndef _WIN32
@@ -221,6 +221,17 @@ Filter get_search_filter(const RequestContext& request, const std::string& prefi
       filter.rejectTags(kiwix::split(request.get_argument(prefix+"notag"), ";"));
     } catch (...) {}
     return filter;
+}
+
+void warn_unknown_params(const RequestContext& request,
+                         const std::unordered_set<std::string>& allowedParams)
+{
+  for (const auto& name : request.get_argument_names()) {
+    if (allowedParams.find(name) == allowedParams.end()) {
+      std::cerr << "WARNING: Unknown query parameter '" << name
+                << "' for endpoint " << request.get_url() << std::endl;
+    }
+  }
 }
 
 template<class T>
@@ -1286,6 +1297,15 @@ InternalServer::search_catalog(const RequestContext& request,
 {
     auto filter = get_search_filter(request, "", m_catalogOnlyMode);
     const bool isV3 = request.get_url_part(1) == "v3";
+        std::unordered_set<std::string> allowedParams = {
+      "q", "maxsize", "name", "flavour", "category", "lang", "tag", "notag",
+      "count", "start", "userlang"
+    };
+    if (isV3) {
+      allowedParams.insert("titleid");
+    }
+    warn_unknown_params(request, allowedParams);
+
     // Title IDs are exposed only by the /catalog/v3 endpoint
     if ( isV3 ) {
       try {
