@@ -563,7 +563,7 @@ private: // functions
 
 private: //data
   mutable std::recursive_mutex m_mutex;
-  Library::Revision m_revision;
+  Library::Revision m_revision = 0;
   std::map<std::string, Entry> m_books;
   using ArchiveCache = ConcurrentCache<std::string, std::shared_ptr<zim::Archive>>;
   std::unique_ptr<ArchiveCache> mp_archiveCache;
