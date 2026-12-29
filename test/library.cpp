@@ -1364,6 +1364,12 @@ TEST_F(LibraryTest, removeBookByIdUpdatesTheSearchDB)
   EXPECT_THROW(lib->getBookById("raycharles"), std::out_of_range);
 };
 
+TEST(LibraryRevision, initiallyZero)
+{
+  auto lib = kiwix::Library::create();
+  EXPECT_EQ(0u, lib->getRevision());
+}
+
 TEST_F(LibraryTest, removeBooksNotUpdatedSince)
 {
   EXPECT_FILTER_RESULTS(kiwix::Filter(),
