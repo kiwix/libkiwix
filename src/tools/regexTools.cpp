@@ -20,43 +20,44 @@
 #include <tools/regexTools.h>
 
 #include <unicode/regex.h>
-#include <unicode/ucnv.h>
+#include <unicode/unistr.h>
 
 #include <memory>
 #include <map>
 #include <stdexcept>
 #include <mutex>
 
-std::map<std::string, std::shared_ptr<icu::RegexPattern>> regexCache;
+static std::map<std::string, std::shared_ptr<icu::RegexPattern>> regexCache;
 static std::mutex regexLock;
 
 std::unique_ptr<icu::RegexMatcher> buildMatcher(const std::string& regex, icu::UnicodeString& content)
 {
   std::shared_ptr<icu::RegexPattern> pattern;
-  /* Regex is in cache */
-  try {
-    pattern = regexCache.at(regex);
-  } catch (std::out_of_range&) {
-    // Redo the search with a lock to avoid race condition.
+  {
     std::lock_guard<std::mutex> l(regexLock);
-    try {
-      pattern = regexCache.at(regex);
-    } catch (std::out_of_range&) {
+    auto it = regexCache.find(regex);
+    if (it == regexCache.end()) {
       UErrorCode status = U_ZERO_ERROR;
       UParseError pe;
-      icu::UnicodeString uregex(regex.c_str());
+      auto uregex = icu::UnicodeString::fromUTF8(regex);
       pattern.reset(icu::RegexPattern::compile(uregex, UREGEX_CASE_INSENSITIVE, pe, status));
-      regexCache[regex] = pattern;
+      if (U_FAILURE(status) || !pattern)
+        throw std::invalid_argument(u_errorName(status));
+      regexCache.emplace(regex, pattern);
+    } else {
+      pattern = it->second;
     }
   }
   UErrorCode status = U_ZERO_ERROR;
-  return std::unique_ptr<icu::RegexMatcher>(pattern->matcher(content, status));
+  std::unique_ptr<icu::RegexMatcher> matcher(pattern->matcher(content, status));
+  if (U_FAILURE(status) || !matcher)
+    throw std::runtime_error(u_errorName(status));
+  return matcher;
 }
 
 bool matchRegex(const std::string& content, const std::string& regex)
 {
-  ucnv_setDefaultName("UTF-8");
-  icu::UnicodeString ucontent(content.c_str());
+  auto ucontent = icu::UnicodeString::fromUTF8(content);
   auto matcher = buildMatcher(regex, ucontent);
   return matcher->find();
 }
@@ -65,9 +66,8 @@ std::string replaceRegex(const std::string& content,
                          const std::string& replacement,
                          const std::string& regex)
 {
-  ucnv_setDefaultName("UTF-8");
-  icu::UnicodeString ureplacement(replacement.c_str());
-  icu::UnicodeString ucontent(content.c_str());
+  auto ureplacement = icu::UnicodeString::fromUTF8(replacement);
+  auto ucontent = icu::UnicodeString::fromUTF8(content);
   auto matcher = buildMatcher(regex, ucontent);
   UErrorCode status = U_ZERO_ERROR;
   auto uresult = matcher->replaceAll(ureplacement, status);
