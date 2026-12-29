@@ -101,6 +101,30 @@ TEST_P(LibraryServerTest, catalog_entries)
   );
 }
 
+TEST_P(LibraryServerTest, catalog_entries_unknown_query_param)
+{
+  testing::internal::CaptureStderr();
+  const auto r = getFromCatalogEndpoint("entries?foo=bar");
+  const std::string stderrOutput = testing::internal::GetCapturedStderr();
+
+  EXPECT_EQ(r->status, 200);
+  EXPECT_NE(stderrOutput.find("WARNING: Unknown query parameter 'foo'"),
+            std::string::npos);
+  EXPECT_EQ(maskVariableOPDSFeedData(r->body),
+    CATALOG_ENTRIES_PREAMBLE("?foo=bar")
+    "  <title>Filtered Entries (foo=bar)</title>\n"
+    "  <updated>YYYY-MM-DDThh:mm:ssZ</updated>\n"
+    "  <totalResults>3</totalResults>\n"
+    "  <startIndex>0</startIndex>\n"
+    "  <itemsPerPage>3</itemsPerPage>\n"
+    EO(CHARLES_RAY_OPDS_ENTRY)
+    EO(RAY_CHARLES_OPDS_ENTRY)
+    EO(UNCATEGORIZED_RAY_CHARLES_OPDS_ENTRY)
+    "</feed>\n"
+  );
+}
+
+
 TEST_P(LibraryServerTest, catalog_entries_catalog_only_mode)
 {
   const std::string contentServerUrl = "https://demo.kiwix.org";

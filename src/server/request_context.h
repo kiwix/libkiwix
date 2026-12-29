@@ -81,6 +81,15 @@ class RequestContext {
     std::vector<std::string> get_arguments(const std::string& name) const {
       return arguments.at(name);
     }
+    std::vector<std::string> get_argument_names() const {
+      std::vector<std::string> names;
+      names.reserve(arguments.size());
+      for (const auto& a : arguments) {
+      names.push_back(a.first);
+      }
+      return names;
+    }
+
 
     template<class T>
     T get_optional_param(const std::string& name, T default_value) const
