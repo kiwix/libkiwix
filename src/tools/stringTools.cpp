@@ -28,6 +28,7 @@
 #include <unicode/ucnv.h>
 #include <unicode/uniset.h>
 #include <unicode/ustring.h>
+#include <unicode/utypes.h>
 
 #include <algorithm>
 #include <cctype>
@@ -70,7 +71,7 @@ void kiwix::loadICUExternalTables()
   std::string executablePath = getExecutablePath();
   std::string executableDirectory = removeLastPathElement(executablePath);
   std::string datPath
-      = computeAbsolutePath(executableDirectory, "icudt58l.dat");
+      = computeAbsolutePath(executableDirectory, U_ICUDATA_NAME ".dat");
   try {
     u_setDataDirectory(datPath.c_str());
   } catch (std::exception& e) {
