@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix-icu-data-filename
   pull_request:
   workflow_dispatch:
 
